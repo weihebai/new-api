@@ -401,6 +401,9 @@ func GetUser(c *gin.Context) {
 		return
 	}
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
+	if rate, rateErr := model.GetUserAffRebateRatePercent(user.Id); rateErr == nil {
+		user.AffRebateRatePercent = rate
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -495,6 +498,10 @@ func buildSelfUserData(user *model.User) map[string]any {
 	userSetting := user.GetSetting()
 	permissions := calculateUserPermissions(user.Role)
 	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
+	affRebateRatePercent := common.AffRebateRatePercent
+	if rate, rateErr := model.GetUserAffRebateRatePercent(user.Id); rateErr == nil && rate != nil {
+		affRebateRatePercent = *rate
+	}
 	return map[string]any{
 		"id":                user.Id,
 		"username":          user.Username,
@@ -516,6 +523,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"aff_count":         user.AffCount,
 		"aff_quota":         user.AffQuota,
 		"aff_history_quota": user.AffHistoryQuota,
+		"aff_rebate_rate_percent": affRebateRatePercent,
 		"inviter_id":        user.InviterId,
 		"linux_do_id":       user.LinuxDOId,
 		"setting":           user.Setting,
@@ -705,6 +713,10 @@ func UpdateUser(c *gin.Context) {
 		authzTouched = touched
 		return err
 	}); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if err := model.SetUserAffRebateRatePercent(updatedUser.Id, updatedUser.AffRebateRatePercent); err != nil {
 		common.ApiError(c, err)
 		return
 	}

@@ -78,6 +78,12 @@ export function AffiliateRewardsCard({
                 'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
               )}
             </p>
+            <p className='text-muted-foreground mt-0.5 text-[11px]'>
+              当前充值返利比例：
+              <span className='text-foreground font-semibold'>
+                {user?.aff_rebate_rate_percent ?? 0}%
+              </span>
+            </p>
           </div>
         </div>
 

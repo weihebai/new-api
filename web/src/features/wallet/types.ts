@@ -240,6 +240,8 @@ export interface UserWalletData {
   aff_history_quota: number
   /** Number of successful affiliate invites */
   aff_count: number
+  /** Effective recharge rebate rate (percent) for this inviter */
+  aff_rebate_rate_percent?: number
   /** User group */
   group: string
 }

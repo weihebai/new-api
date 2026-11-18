@@ -440,6 +440,37 @@ export function UsersMutateDrawer({
 
                   <FormField
                     control={form.control}
+                    name='aff_rebate_rate_percent'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>专属返利比例（%）</FormLabel>
+                        <FormControl>
+                          <Input
+                            type='number'
+                            min={0}
+                            max={100}
+                            step='any'
+                            value={field.value ?? ''}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.currentTarget.value === ''
+                                  ? null
+                                  : Number(e.currentTarget.value)
+                              )
+                            }
+                            placeholder='留空则使用全局比例'
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          覆盖该用户的充值返利比例；留空表示沿用全局比例。
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
                     name='quota_dollars'
                     render={({ field }) => (
                       <FormItem>
