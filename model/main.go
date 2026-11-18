@@ -378,6 +378,10 @@ func migrateDB() error {
 		&UserAccessToken{},
 		&AffRebateRecord{},
 		&AffRebateRate{},
+		&AgentLevel{},
+		&AgentDomain{},
+		&TestQuotaGrant{},
+		&RebateWithdrawRequest{},
 	)
 	if err != nil {
 		return err

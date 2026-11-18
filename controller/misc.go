@@ -168,6 +168,18 @@ func GetStatus(c *gin.Context) {
 		data["custom_oauth_providers"] = providersInfo
 	}
 
+	if site := model.GetAgentDomainByHost(c.Request.Host); site != nil {
+		if site.SystemName != "" {
+			data["system_name"] = site.SystemName
+		}
+		if site.Logo != "" {
+			data["logo"] = site.Logo
+		}
+		if site.Footer != "" {
+			data["footer_html"] = site.Footer
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -213,6 +225,9 @@ func GetHomePageContent(c *gin.Context) {
 	common.OptionMapRWMutex.RLock()
 	homePageContent := common.OptionMap["HomePageContent"]
 	common.OptionMapRWMutex.RUnlock()
+	if site := model.GetAgentDomainByHost(c.Request.Host); site != nil && site.HomeContent != "" {
+		homePageContent = site.HomeContent
+	}
 	serveRevalidatedJSON(c, homePageContent)
 }
 

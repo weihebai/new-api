@@ -273,6 +273,10 @@ func Register(c *gin.Context) {
 	}
 	affCode := user.AffCode // this code is the inviter's code, not the user's own code
 	inviterId, _ := model.GetUserIdByAffCode(affCode)
+	// 域名优先：若当前访问域名绑定了代理，则归属该代理
+	if site := model.GetAgentDomainByHost(c.Request.Host); site != nil && site.Status == 1 && site.AgentUserId > 0 {
+		inviterId = site.AgentUserId
+	}
 	cleanUser := model.User{
 		Username:    user.Username,
 		Password:    user.Password,
