@@ -57,6 +57,7 @@ const quotaSchema = z.object({
   QuotaForInvitee: z.coerce.number().min(0),
   AffRebateRatePercent: z.coerce.number().min(0).max(100),
   AffRebatePerInviteeCap: z.coerce.number().min(0),
+  AffInviteeRebateEnabled: z.boolean(),
   TopUpLink: z.string(),
   quota_setting: z.object({
     enable_free_model_pre_consume: z.boolean(),
@@ -346,6 +347,30 @@ export function QuotaSettingsSection({
                         {t(
                           'When enabled, zero-cost models also pre-consume quota before final settlement.'
                         )}
+                      </FormDescription>
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={updateOption.isPending}
+                      />
+                    </FormControl>
+                  </SettingsSwitchItem>
+                )}
+              />
+            </SettingsFormGridItem>
+
+            <SettingsFormGridItem span='full'>
+              <FormField
+                control={form.control}
+                name='AffInviteeRebateEnabled'
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>启用代理回馈被邀请人</FormLabel>
+                      <FormDescription>
+                        开启后，代理可把自身返利的一定比例（0–50%）回馈给被邀请人。
                       </FormDescription>
                     </SettingsSwitchContent>
                     <FormControl>

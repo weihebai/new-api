@@ -65,6 +65,7 @@ const BILLING_SECTIONS = [
           QuotaForInvitee: settings.QuotaForInvitee,
           AffRebateRatePercent: settings.AffRebateRatePercent,
           AffRebatePerInviteeCap: settings.AffRebatePerInviteeCap,
+          AffInviteeRebateEnabled: settings.AffInviteeRebateEnabled,
           TopUpLink: settings.TopUpLink,
           quota_setting: {
             trust_quota_usd: settings['quota_setting.trust_quota_usd'],

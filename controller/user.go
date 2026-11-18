@@ -503,8 +503,10 @@ func buildSelfUserData(user *model.User) map[string]any {
 	permissions := calculateUserPermissions(user.Role)
 	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
 	affRebateRatePercent := common.AffRebateRatePercent
+	isAgent := false
 	if rate, rateErr := model.GetUserAffRebateRatePercent(user.Id); rateErr == nil && rate != nil {
 		affRebateRatePercent = *rate
+		isAgent = true
 	}
 	return map[string]any{
 		"id":                user.Id,
@@ -528,6 +530,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"aff_quota":         user.AffQuota,
 		"aff_history_quota": user.AffHistoryQuota,
 		"aff_rebate_rate_percent": affRebateRatePercent,
+		"is_agent":                isAgent,
 		"inviter_id":        user.InviterId,
 		"linux_do_id":       user.LinuxDOId,
 		"setting":           user.Setting,

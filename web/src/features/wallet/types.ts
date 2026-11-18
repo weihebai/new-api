@@ -242,6 +242,8 @@ export interface UserWalletData {
   aff_count: number
   /** Effective recharge rebate rate (percent) for this inviter */
   aff_rebate_rate_percent?: number
+  /** Whether current user is an agent (has exclusive rebate rate) */
+  is_agent?: boolean
   /** User group */
   group: string
 }
