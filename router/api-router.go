@@ -177,6 +177,8 @@ func SetApiRouter(router *gin.Engine) {
 				adminRoute.GET("/agent/domains", controller.AdminListAgentDomains)
 				adminRoute.POST("/agent/domains/:id/status", controller.AdminSetAgentDomainStatus)
 				adminRoute.POST("/agent/domains/:id/budget", controller.AdminSetAgentDomainBudget)
+				adminRoute.GET("/agent/agents", controller.AdminListAgents)
+				adminRoute.POST("/agent/:user_id/revoke", controller.AdminRevokeAgent)
 				adminRoute.DELETE("/:id", controller.DeleteUser)
 				adminRoute.DELETE("/:id/reset_passkey", controller.AdminResetPasskey)
 

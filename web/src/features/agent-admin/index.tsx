@@ -29,9 +29,25 @@ type UserOption = {
   email?: string
 }
 
+type AgentRow = {
+  user_id: number
+  username: string
+  email: string
+  level_id: number
+  level_name: string
+  rate_percent: number
+  rate2_percent: number
+  share_to_invitee_percent: number
+  aff_quota: number
+  aff_history_quota: number
+  aff_count: number
+  domain: string
+}
+
 export function AgentAdmin() {
   const [levels, setLevels] = useState<Level[]>([])
   const [domains, setDomains] = useState<DomainRow[]>([])
+  const [agents, setAgents] = useState<AgentRow[]>([])
   const [name, setName] = useState('')
   const [rate, setRate] = useState('20')
   const [rate2, setRate2] = useState('5')
@@ -46,12 +62,14 @@ export function AgentAdmin() {
 
   const load = useCallback(async () => {
     try {
-      const [l, d] = await Promise.all([
+      const [l, d, a] = await Promise.all([
         api.get('/api/user/agent/levels'),
         api.get('/api/user/agent/domains'),
+        api.get('/api/user/agent/agents'),
       ])
       setLevels((l.data?.data as Level[]) || [])
       setDomains((d.data?.data as DomainRow[]) || [])
+      setAgents((a.data?.data as AgentRow[]) || [])
     } catch {
       setMsg('加载失败')
     }
@@ -156,10 +174,65 @@ export function AgentAdmin() {
     }
   }
 
+  const revoke = async (a: AgentRow) => {
+    if (!window.confirm(`确定取消代理 ${a.username} 吗？将同时停用其域名。`)) return
+    try {
+      await api.post(`/api/user/agent/${a.user_id}/revoke`)
+      void load()
+    } catch {
+      setMsg('操作失败')
+    }
+  }
+
   return (
     <div className='mx-auto w-full max-w-5xl space-y-4 p-4'>
       <h1 className='text-lg font-semibold'>代理管理</h1>
       {msg ? <div className='text-xs text-amber-600'>{msg}</div> : null}
+
+      <Card>
+        <CardContent className='space-y-2 p-3'>
+          <div className='text-sm font-semibold'>代理列表（{agents.length}）</div>
+          <div className='overflow-x-auto'>
+            <table className='w-full text-xs'>
+              <thead>
+                <tr className='text-muted-foreground text-left'>
+                  <th className='py-1 pr-2'>用户</th>
+                  <th className='py-1 pr-2'>等级</th>
+                  <th className='py-1 pr-2'>一级%</th>
+                  <th className='py-1 pr-2'>二级%</th>
+                  <th className='py-1 pr-2'>回馈%</th>
+                  <th className='py-1 pr-2'>域名</th>
+                  <th className='py-1 pr-2'>累计返利</th>
+                  <th className='py-1 pr-2'>邀请数</th>
+                  <th className='py-1 pr-2'>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agents.map((a) => (
+                  <tr key={a.user_id} className='border-t'>
+                    <td className='py-1 pr-2'>{a.username}（#{a.user_id}）</td>
+                    <td className='py-1 pr-2'>{a.level_name || '—'}</td>
+                    <td className='py-1 pr-2 tabular-nums'>{a.rate_percent}</td>
+                    <td className='py-1 pr-2 tabular-nums'>{a.rate2_percent}</td>
+                    <td className='py-1 pr-2 tabular-nums'>{a.share_to_invitee_percent}</td>
+                    <td className='py-1 pr-2'>{a.domain || '—'}</td>
+                    <td className='py-1 pr-2 tabular-nums'>{a.aff_history_quota}</td>
+                    <td className='py-1 pr-2 tabular-nums'>{a.aff_count}</td>
+                    <td className='py-1 pr-2'>
+                      <Button size='sm' variant='outline' onClick={() => revoke(a)}>取消代理</Button>
+                    </td>
+                  </tr>
+                ))}
+                {agents.length === 0 ? (
+                  <tr>
+                    <td className='text-muted-foreground py-1' colSpan={9}>暂无代理</td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className='space-y-3 p-3'>
