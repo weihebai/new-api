@@ -85,6 +85,7 @@ import {
   updateUser,
   getUser,
   getGroups,
+  setUserInviter,
   getPermissionCatalog,
 } from '../api'
 import { BINDING_FIELDS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
@@ -258,6 +259,28 @@ export function UsersMutateDrawer({
     }
   }
 
+  const [inviterInput, setInviterInput] = useState('')
+  const [inviterSaving, setInviterSaving] = useState(false)
+
+  const bindInviter = async (clear = false) => {
+    if (!currentRow) return
+    setInviterSaving(true)
+    try {
+      const result = requireServerSuccess(
+        await setUserInviter(currentRow.id, inviterInput.trim(), clear)
+      )
+      if (result.success) {
+        toast.success(clear ? '已解除邀请人' : '已绑定邀请人')
+        setInviterInput('')
+        triggerRefresh()
+      }
+    } catch (error) {
+      handleServerError(error, t('Failed to update'))
+    } finally {
+      setInviterSaving(false)
+    }
+  }
+
   const refreshUserData = async () => {
     if (!currentRow) return
     try {
@@ -302,6 +325,41 @@ export function UsersMutateDrawer({
               onSubmit={form.handleSubmit(onSubmit)}
               className={sideDrawerFormClassName()}
             >
+              {isUpdate ? (
+                <SideDrawerSection>
+                  <h3 className='text-sm font-medium'>邀请人</h3>
+                  <div className='flex items-end gap-2 pt-2'>
+                    <div className='flex-1'>
+                      <Label>邀请码或用户名</Label>
+                      <Input
+                        value={inviterInput}
+                        onChange={(e) => setInviterInput(e.target.value)}
+                        placeholder='填邀请码或用户名，留空不改'
+                      />
+                      <p className='text-muted-foreground mt-1 text-xs'>
+                        当前邀请人 ID：{currentRow?.inviter_id || 0}
+                      </p>
+                    </div>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      onClick={() => bindInviter(false)}
+                      disabled={inviterSaving}
+                    >
+                      绑定
+                    </Button>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      onClick={() => bindInviter(true)}
+                      disabled={inviterSaving}
+                    >
+                      解除
+                    </Button>
+                  </div>
+                </SideDrawerSection>
+              ) : null}
+
               {/* Basic Information */}
               <SideDrawerSection>
                 <h3 className='text-sm font-medium'>

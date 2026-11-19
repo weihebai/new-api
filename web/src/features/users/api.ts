@@ -229,6 +229,15 @@ export async function getPermissionCatalog(): Promise<PermissionCatalog> {
 /**
  * Get user's custom OAuth bindings (admin)
  */
+export async function setUserInviter(
+  id: number,
+  inviter: string,
+  clear = false
+): Promise<ApiResponse<{ inviter_id: number }>> {
+  const res = await api.post(`/api/user/${id}/inviter`, { inviter, clear })
+  return res.data
+}
+
 export async function getUserOAuthBindings(
   userId: number
 ): Promise<ApiResponse<CustomOAuthBinding[]>> {
