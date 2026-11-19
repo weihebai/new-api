@@ -54,10 +54,23 @@ type AgentRow = {
   domain: string
 }
 
+type WithdrawRow = {
+  id: number
+  user_id: number
+  amount_quota: number
+  qr_image: string
+  status: string
+  admin_remark: string
+  payout_proof: string
+  created_at: number
+}
+
 export function AgentAdmin() {
   const [levels, setLevels] = useState<Level[]>([])
   const [domains, setDomains] = useState<DomainRow[]>([])
   const [agents, setAgents] = useState<AgentRow[]>([])
+  const [withdraws, setWithdraws] = useState<WithdrawRow[]>([])
+  const [feePercent, setFeePercent] = useState(0)
   const [name, setName] = useState('')
   const [rate, setRate] = useState('20')
   const [rate2, setRate2] = useState('5')
@@ -72,14 +85,17 @@ export function AgentAdmin() {
 
   const load = useCallback(async () => {
     try {
-      const [l, d, a] = await Promise.all([
+      const [l, d, a, w] = await Promise.all([
         api.get('/api/user/agent/levels'),
         api.get('/api/user/agent/domains'),
         api.get('/api/user/agent/agents'),
+        api.get('/api/user/agent/withdraw/requests'),
       ])
       setLevels((l.data?.data as Level[]) || [])
       setDomains((d.data?.data as DomainRow[]) || [])
       setAgents((a.data?.data as AgentRow[]) || [])
+      setWithdraws((w.data?.data?.items as WithdrawRow[]) || [])
+      setFeePercent(Number(w.data?.data?.fee_percent || 0))
     } catch {
       setMsg('加载失败')
     }
@@ -179,6 +195,26 @@ export function AgentAdmin() {
       await api.post(`/api/user/agent/domains/${d.id}/status`, {
         status: d.status === 1 ? 0 : 1,
       })
+      void load()
+    } catch {
+      setMsg('操作失败')
+    }
+  }
+
+  const payWithdraw = async (w: WithdrawRow) => {
+    const proof = window.prompt('打款凭证（可留空）', '') ?? ''
+    try {
+      await api.post(`/api/user/agent/withdraws/${w.id}/pay`, { payout_proof: proof })
+      void load()
+    } catch {
+      setMsg('操作失败')
+    }
+  }
+
+  const rejectWithdraw = async (w: WithdrawRow) => {
+    const remark = window.prompt('驳回原因', '') ?? ''
+    try {
+      await api.post(`/api/user/agent/withdraws/${w.id}/reject`, { admin_remark: remark })
       void load()
     } catch {
       setMsg('操作失败')
@@ -345,6 +381,83 @@ export function AgentAdmin() {
                       <TableRow>
                         <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={6}>
                           暂无代理域名
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className='space-y-3 p-4'>
+              <div className='flex items-center justify-between'>
+                <div className='text-sm font-semibold'>提现审核</div>
+                <div className='text-muted-foreground text-xs'>
+                  {feePercent ? `手续费 ${feePercent}%` : '无手续费'}
+                </div>
+              </div>
+              <div className='rounded-md border'>
+                <Table>
+                  <TableHeader>
+                    <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                      <TableHead className='h-9 px-4 text-xs'>申请时间</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>用户ID</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>提现额度</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>应打款</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>收款码</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>状态</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>备注</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {withdraws.map((w) => (
+                      <TableRow key={w.id}>
+                        <TableCell className='px-4 py-3 text-sm'>
+                          {new Date(w.created_at * 1000).toLocaleString()}
+                        </TableCell>
+                        <TableCell className='px-4 py-3 text-sm tabular-nums'>{w.user_id}</TableCell>
+                        <TableCell className='px-4 py-3 text-sm tabular-nums'>{w.amount_quota}</TableCell>
+                        <TableCell className='px-4 py-3 text-sm tabular-nums'>
+                          {Math.round(w.amount_quota * (1 - feePercent / 100))}
+                        </TableCell>
+                        <TableCell className='px-4 py-3 text-sm'>
+                          {w.qr_image ? (
+                            <a href={w.qr_image} target='_blank' rel='noreferrer'>
+                              <img src={w.qr_image} alt='收款码' className='h-12 w-12 rounded border object-contain' />
+                            </a>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
+                        <TableCell className='px-4 py-3 text-sm'>
+                          <Badge
+                            variant={
+                              w.status === 'paid' ? 'secondary' : w.status === 'rejected' ? 'outline' : 'destructive'
+                            }
+                          >
+                            {w.status === 'pending' ? '待打款' : w.status === 'paid' ? '已打款' : '已驳回'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className='px-4 py-3 text-sm'>{w.admin_remark || '-'}</TableCell>
+                        <TableCell className='px-4 py-3 text-sm'>
+                          {w.status === 'pending' ? (
+                            <div className='flex gap-2'>
+                              <Button size='sm' onClick={() => payWithdraw(w)}>已打款</Button>
+                              <Button size='sm' variant='outline' onClick={() => rejectWithdraw(w)}>驳回</Button>
+                            </div>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {withdraws.length === 0 ? (
+                      <TableRow>
+                        <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={8}>
+                          暂无提现申请
                         </TableCell>
                       </TableRow>
                     ) : null}

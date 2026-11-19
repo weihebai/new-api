@@ -76,14 +76,29 @@ export function AgentCenterCard({
   const [share, setShare] = useState('0')
   const [grantUser, setGrantUser] = useState('')
   const [grantQuota, setGrantQuota] = useState('')
+  const [withdrawAmount, setWithdrawAmount] = useState('')
+  const [withdrawQr, setWithdrawQr] = useState('')
+  const [withdraws, setWithdraws] = useState<any[]>([])
+  const [withdrawMeta, setWithdrawMeta] = useState<{
+    min_quota?: number
+    fee_percent?: number
+    can_withdraw_today?: boolean
+  }>({})
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [selfRes, affRes] = await Promise.all([
+      const [selfRes, affRes, wdRes] = await Promise.all([
         api.get('/api/user/agent'),
         api.get('/api/user/agent/affiliates'),
+        api.get('/api/user/agent/withdraws'),
       ])
+      setWithdraws((wdRes.data?.data?.items as any[]) || [])
+      setWithdrawMeta({
+        min_quota: wdRes.data?.data?.min_quota,
+        fee_percent: wdRes.data?.data?.fee_percent,
+        can_withdraw_today: wdRes.data?.data?.can_withdraw_today,
+      })
       const self = selfRes.data?.data as AgentSelf
       setInfo(self)
       if (self?.domain) {
@@ -167,6 +182,44 @@ export function AgentCenterCard({
       }
     } catch {
       setMessage('发放失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const pickQr = (file: File | null) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setMessage('请选择图片文件')
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setMessage('二维码图片不能超过 2MB')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => setWithdrawQr(String(reader.result || ''))
+    reader.readAsDataURL(file)
+  }
+
+  const submitWithdraw = async () => {
+    setSaving(true)
+    setMessage('')
+    try {
+      const res = await api.post('/api/user/agent/withdraw', {
+        amount_quota: Number(withdrawAmount),
+        qr_image: withdrawQr,
+      })
+      if (res.data?.success) {
+        setMessage('提现申请已提交，等待管理员打款')
+        setWithdrawAmount('')
+        setWithdrawQr('')
+        void load()
+      } else {
+        setMessage(res.data?.message || '提交失败')
+      }
+    } catch (e: any) {
+      setMessage(e?.response?.data?.message || '提交失败')
     } finally {
       setSaving(false)
     }
@@ -299,6 +352,73 @@ export function AgentCenterCard({
           </div>
           {!info?.domain ? (
             <div className='text-muted-foreground text-xs'>请先绑定域名后再发放测试额度</div>
+          ) : null}
+        </div>
+
+        <div className='space-y-2 rounded-lg border p-3'>
+          <div className='flex items-center justify-between'>
+            <div className='text-xs font-semibold'>返利提现</div>
+            <div className='text-muted-foreground text-[11px]'>
+              {withdrawMeta.can_withdraw_today ? '今日可提现' : '今日已提交过'}
+              {withdrawMeta.min_quota ? `　最低 ${withdrawMeta.min_quota}` : ''}
+              {withdrawMeta.fee_percent ? `　手续费 ${withdrawMeta.fee_percent}%` : ''}
+            </div>
+          </div>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Input
+              type='number'
+              min={0}
+              placeholder='提现额度'
+              value={withdrawAmount}
+              onChange={(e) => setWithdrawAmount(e.target.value)}
+              className='w-32'
+            />
+            <input
+              type='file'
+              accept='image/*'
+              onChange={(e) => pickQr(e.target.files?.[0] || null)}
+              className='text-xs'
+            />
+            <Button
+              size='sm'
+              disabled={saving || !withdrawMeta.can_withdraw_today || !withdrawQr}
+              onClick={submitWithdraw}
+            >
+              提交提现
+            </Button>
+          </div>
+          {withdrawQr ? (
+            <img src={withdrawQr} alt='收款码' className='h-24 w-24 rounded border object-contain' />
+          ) : (
+            <div className='text-muted-foreground text-[11px]'>请上传收款二维码（每次提现单独上传）</div>
+          )}
+          {withdraws.length > 0 ? (
+            <div className='overflow-x-auto'>
+              <table className='w-full text-xs'>
+                <thead>
+                  <tr className='text-muted-foreground text-left'>
+                    <th className='py-1 pr-2'>时间</th>
+                    <th className='py-1 pr-2'>额度</th>
+                    <th className='py-1 pr-2'>状态</th>
+                    <th className='py-1 pr-2'>备注</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {withdraws.map((w) => (
+                    <tr key={w.id} className='border-t'>
+                      <td className='py-1 pr-2'>
+                        {new Date(w.created_at * 1000).toLocaleString()}
+                      </td>
+                      <td className='py-1 pr-2 tabular-nums'>{formatQuota(w.amount_quota)}</td>
+                      <td className='py-1 pr-2'>
+                        {w.status === 'pending' ? '待打款' : w.status === 'paid' ? '已打款' : '已驳回'}
+                      </td>
+                      <td className='py-1 pr-2'>{w.admin_remark || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : null}
         </div>
 

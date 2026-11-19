@@ -32,6 +32,8 @@ const defaultBillingSettings: BillingSettings = {
   AffRebatePerInviteeCap: 0,
   AffInviteeRebateEnabled: false,
   AffSecondLevelEnabled: false,
+  AffWithdrawMinQuota: 0,
+  AffWithdrawFeePercent: 0,
   TopUpLink: '',
   'quota_setting.enable_free_model_pre_consume': true,
   'quota_setting.trust_quota_usd': 10,

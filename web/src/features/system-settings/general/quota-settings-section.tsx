@@ -59,6 +59,8 @@ const quotaSchema = z.object({
   AffRebatePerInviteeCap: z.coerce.number().min(0),
   AffInviteeRebateEnabled: z.boolean(),
   AffSecondLevelEnabled: z.boolean(),
+  AffWithdrawMinQuota: z.coerce.number().min(0),
+  AffWithdrawFeePercent: z.coerce.number().min(0).max(100),
   TopUpLink: z.string(),
   quota_setting: z.object({
     enable_free_model_pre_consume: z.boolean(),
@@ -409,6 +411,55 @@ export function QuotaSettingsSection({
                 )}
               />
             </SettingsFormGridItem>
+
+            <FormField
+              control={form.control}
+              name='AffWithdrawMinQuota'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>返利提现最低额度</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      min={0}
+                      step='any'
+                      value={field.value ?? ''}
+                      onChange={handleNumberChange(field.onChange)}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                    />
+                  </FormControl>
+                  <FormDescription>低于该额度的提现申请将被拒绝；0 表示不限。</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='AffWithdrawFeePercent'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>返利提现手续费（%）</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      min={0}
+                      max={100}
+                      step='any'
+                      value={field.value ?? ''}
+                      onChange={handleNumberChange(field.onChange)}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                    />
+                  </FormControl>
+                  <FormDescription>审核页按该比例显示应打款金额，实际转账以你操作为准。</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}
