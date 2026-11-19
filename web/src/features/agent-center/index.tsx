@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SectionPageLayout } from '@/components/layout'
 import { AgentCenterCard } from '@/features/wallet/components/agent-center-card'
 import type { UserWalletData } from '@/features/wallet/types'
 import { useAffiliate } from '@/features/wallet/hooks'
@@ -34,13 +35,17 @@ export function AgentCenter() {
   }
 
   return (
-    <div className='mx-auto w-full max-w-4xl space-y-4 p-4'>
-      <h1 className='text-lg font-semibold'>{t('代理中心')}</h1>
-      <AgentCenterCard
-        user={user}
-        affiliateLink={affiliateLink}
-        onTransfer={handleTransfer}
-      />
-    </div>
+    <SectionPageLayout>
+      <SectionPageLayout.Title>{t('代理中心')}</SectionPageLayout.Title>
+      <SectionPageLayout.Content>
+        <div className='flex flex-col gap-4'>
+          <AgentCenterCard
+            user={user}
+            affiliateLink={affiliateLink}
+            onTransfer={handleTransfer}
+          />
+        </div>
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
   )
 }
