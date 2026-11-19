@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { api } from '@/lib/api'
 
 type Level = {
@@ -142,6 +151,7 @@ export function AgentAdmin() {
         setSelectedUser(null)
         setUserResults([])
         setUserKeyword('')
+        void load()
       } else {
         setMsg(res.data?.message || '分配失败')
       }
@@ -190,52 +200,7 @@ export function AgentAdmin() {
       {msg ? <div className='text-xs text-amber-600'>{msg}</div> : null}
 
       <Card>
-        <CardContent className='space-y-2 p-3'>
-          <div className='text-sm font-semibold'>代理列表（{agents.length}）</div>
-          <div className='overflow-x-auto'>
-            <table className='w-full text-xs'>
-              <thead>
-                <tr className='text-muted-foreground text-left'>
-                  <th className='py-1 pr-2'>用户</th>
-                  <th className='py-1 pr-2'>等级</th>
-                  <th className='py-1 pr-2'>一级%</th>
-                  <th className='py-1 pr-2'>二级%</th>
-                  <th className='py-1 pr-2'>回馈%</th>
-                  <th className='py-1 pr-2'>域名</th>
-                  <th className='py-1 pr-2'>累计返利</th>
-                  <th className='py-1 pr-2'>邀请数</th>
-                  <th className='py-1 pr-2'>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {agents.map((a) => (
-                  <tr key={a.user_id} className='border-t'>
-                    <td className='py-1 pr-2'>{a.username}（#{a.user_id}）</td>
-                    <td className='py-1 pr-2'>{a.level_name || '—'}</td>
-                    <td className='py-1 pr-2 tabular-nums'>{a.rate_percent}</td>
-                    <td className='py-1 pr-2 tabular-nums'>{a.rate2_percent}</td>
-                    <td className='py-1 pr-2 tabular-nums'>{a.share_to_invitee_percent}</td>
-                    <td className='py-1 pr-2'>{a.domain || '—'}</td>
-                    <td className='py-1 pr-2 tabular-nums'>{a.aff_history_quota}</td>
-                    <td className='py-1 pr-2 tabular-nums'>{a.aff_count}</td>
-                    <td className='py-1 pr-2'>
-                      <Button size='sm' variant='outline' onClick={() => revoke(a)}>取消代理</Button>
-                    </td>
-                  </tr>
-                ))}
-                {agents.length === 0 ? (
-                  <tr>
-                    <td className='text-muted-foreground py-1' colSpan={9}>暂无代理</td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className='space-y-3 p-3'>
+        <CardContent className='space-y-3 p-4'>
           <div className='text-sm font-semibold'>代理等级</div>
           <div className='flex flex-wrap items-end gap-2'>
             <Input placeholder='等级名' value={name} onChange={(e) => setName(e.target.value)} className='w-40' />
@@ -244,117 +209,195 @@ export function AgentAdmin() {
             <Input placeholder='排序' value={sort} onChange={(e) => setSort(e.target.value)} className='w-20' />
             <Button size='sm' onClick={addLevel}>新增等级</Button>
           </div>
-          <table className='w-full text-xs'>
-            <thead>
-              <tr className='text-muted-foreground text-left'>
-                <th className='py-1 pr-2'>等级</th>
-                <th className='py-1 pr-2'>一级%</th>
-                <th className='py-1 pr-2'>二级%</th>
-                <th className='py-1 pr-2'>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {levels.map((l) => (
-                <tr key={l.id} className='border-t'>
-                  <td className='py-1 pr-2'>{l.name}</td>
-                  <td className='py-1 pr-2 tabular-nums'>{l.rate_percent}</td>
-                  <td className='py-1 pr-2 tabular-nums'>{l.rate2_percent}</td>
-                  <td className='py-1 pr-2'>
-                    <Button size='sm' variant='outline' onClick={() => delLevel(l.id)}>删除</Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className='space-y-2 border-t pt-2'>
-            <div className='text-xs font-semibold'>给用户分配等级（分配即成为代理）</div>
-            <div className='flex flex-wrap items-end gap-2'>
-              <Input
-                placeholder='搜索用户名/邮箱'
-                value={userKeyword}
-                onChange={(e) => setUserKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void searchUsers()
-                }}
-                className='w-56'
-              />
-              <Button size='sm' variant='outline' onClick={searchUsers}>搜索</Button>
-              <select
-                value={assignLevelId}
-                onChange={(e) => setAssignLevelId(e.target.value)}
-                className='h-9 rounded-md border bg-transparent px-2 text-sm'
-              >
-                <option value=''>选择等级</option>
+          <div className='rounded-md border'>
+            <Table>
+              <TableHeader>
+                <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                  <TableHead className='h-9 px-4 text-xs'>等级</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>一级比例</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>二级比例</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>排序</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {levels.map((l) => (
-                  <option key={l.id} value={String(l.id)}>
-                    {l.name}（一级{l.rate_percent}% / 二级{l.rate2_percent}%）
-                  </option>
+                  <TableRow key={l.id}>
+                    <TableCell className='px-4 py-3 text-sm'>{l.name}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{l.rate_percent}%</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{l.rate2_percent}%</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{l.sort_order}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm'>
+                      <Button size='sm' variant='outline' onClick={() => delLevel(l.id)}>删除</Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </select>
-              <Button size='sm' onClick={assign}>分配等级</Button>
-            </div>
-            {selectedUser ? (
-              <div className='text-xs'>
-                已选用户：{selectedUser.username}（ID {selectedUser.id}）
-                <Button size='sm' variant='ghost' onClick={() => setSelectedUser(null)}>清除</Button>
-              </div>
-            ) : null}
-            {userResults.length > 0 ? (
-              <div className='max-h-40 overflow-y-auto rounded-md border'>
-                {userResults.map((u) => (
-                  <button
-                    key={u.id}
-                    type='button'
-                    onClick={() => {
-                      setSelectedUser(u)
-                      setUserResults([])
-                    }}
-                    className='block w-full px-2 py-1 text-left text-xs hover:bg-muted'
-                  >
-                    {u.username}（ID {u.id}）{u.email ? ` · ${u.email}` : ''}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+                {levels.length === 0 ? (
+                  <TableRow>
+                    <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={5}>
+                      暂无等级
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </TableBody>
+            </Table>
           </div>
         </CardContent>
       </Card>
 
       <Card>
-        <CardContent className='space-y-2 p-3'>
-          <div className='text-sm font-semibold'>代理域名</div>
-          <table className='w-full text-xs'>
-            <thead>
-              <tr className='text-muted-foreground text-left'>
-                <th className='py-1 pr-2'>域名</th>
-                <th className='py-1 pr-2'>代理用户ID</th>
-                <th className='py-1 pr-2'>站名</th>
-                <th className='py-1 pr-2'>测试预算/已用</th>
-                <th className='py-1 pr-2'>状态</th>
-                <th className='py-1 pr-2'>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {domains.map((d) => (
-                <tr key={d.id} className='border-t'>
-                  <td className='py-1 pr-2'>{d.domain}</td>
-                  <td className='py-1 pr-2 tabular-nums'>{d.agent_user_id}</td>
-                  <td className='py-1 pr-2'>{d.system_name}</td>
-                  <td className='py-1 pr-2 tabular-nums'>{d.test_quota_budget}/{d.test_quota_used}</td>
-                  <td className='py-1 pr-2'>{d.status === 1 ? '启用' : '停用'}</td>
-                  <td className='py-1 pr-2'>
-                    <div className='flex gap-1'>
-                      <Button size='sm' variant='outline' onClick={() => setBudget(d)}>预算</Button>
-                      <Button size='sm' variant='outline' onClick={() => toggleDomain(d)}>
-                        {d.status === 1 ? '停用' : '启用'}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
+        <CardContent className='space-y-3 p-4'>
+          <div className='text-sm font-semibold'>分配代理</div>
+          <div className='flex flex-wrap items-end gap-2'>
+            <Input
+              placeholder='搜索用户名/邮箱'
+              value={userKeyword}
+              onChange={(e) => setUserKeyword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void searchUsers()
+              }}
+              className='w-56'
+            />
+            <Button size='sm' variant='outline' onClick={searchUsers}>搜索</Button>
+            <select
+              value={assignLevelId}
+              onChange={(e) => setAssignLevelId(e.target.value)}
+              className='h-9 rounded-md border bg-transparent px-2 text-sm'
+            >
+              <option value=''>选择等级</option>
+              {levels.map((l) => (
+                <option key={l.id} value={String(l.id)}>
+                  {l.name}（一级{l.rate_percent}% / 二级{l.rate2_percent}%）
+                </option>
               ))}
-            </tbody>
-          </table>
+            </select>
+            <Button size='sm' onClick={assign}>分配等级</Button>
+          </div>
+          {selectedUser ? (
+            <div className='flex items-center gap-2 text-xs'>
+              已选用户：{selectedUser.username}（ID {selectedUser.id}）
+              <Button size='sm' variant='ghost' onClick={() => setSelectedUser(null)}>清除</Button>
+            </div>
+          ) : null}
+          {userResults.length > 0 ? (
+            <div className='max-h-40 overflow-y-auto rounded-md border'>
+              {userResults.map((u) => (
+                <button
+                  key={u.id}
+                  type='button'
+                  onClick={() => {
+                    setSelectedUser(u)
+                    setUserResults([])
+                  }}
+                  className='hover:bg-muted block w-full px-4 py-2 text-left text-sm'
+                >
+                  {u.username}（ID {u.id}）{u.email ? ` · ${u.email}` : ''}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className='space-y-3 p-4'>
+          <div className='text-sm font-semibold'>代理域名</div>
+          <div className='rounded-md border'>
+            <Table>
+              <TableHeader>
+                <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                  <TableHead className='h-9 px-4 text-xs'>域名</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>代理用户</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>站名</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>测试预算/已用</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>状态</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {domains.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell className='px-4 py-3 text-sm'>{d.domain}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{d.agent_user_id}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm'>{d.system_name || '-'}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>
+                      {d.test_quota_budget}/{d.test_quota_used}
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-sm'>
+                      <Badge variant={d.status === 1 ? 'secondary' : 'outline'}>
+                        {d.status === 1 ? '启用' : '停用'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-sm'>
+                      <div className='flex gap-2'>
+                        <Button size='sm' variant='outline' onClick={() => setBudget(d)}>预算</Button>
+                        <Button size='sm' variant='outline' onClick={() => toggleDomain(d)}>
+                          {d.status === 1 ? '停用' : '启用'}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {domains.length === 0 ? (
+                  <TableRow>
+                    <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={6}>
+                      暂无代理域名
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className='space-y-3 p-4'>
+          <div className='text-sm font-semibold'>代理列表（{agents.length}）</div>
+          <div className='rounded-md border'>
+            <Table>
+              <TableHeader>
+                <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                  <TableHead className='h-9 px-4 text-xs'>用户</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>等级</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>一级比例</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>二级比例</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>回馈比例</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>绑定域名</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>累计返利</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>邀请数</TableHead>
+                  <TableHead className='h-9 px-4 text-xs'>操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {agents.map((a) => (
+                  <TableRow key={a.user_id}>
+                    <TableCell className='px-4 py-3 text-sm'>
+                      {a.username}
+                      <span className='text-muted-foreground'> #{a.user_id}</span>
+                    </TableCell>
+                    <TableCell className='px-4 py-3 text-sm'>{a.level_name || '-'}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{a.rate_percent}%</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{a.rate2_percent}%</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{a.share_to_invitee_percent}%</TableCell>
+                    <TableCell className='px-4 py-3 text-sm'>{a.domain || '-'}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{a.aff_history_quota}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm tabular-nums'>{a.aff_count}</TableCell>
+                    <TableCell className='px-4 py-3 text-sm'>
+                      <Button size='sm' variant='outline' onClick={() => revoke(a)}>取消代理</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {agents.length === 0 ? (
+                  <TableRow>
+                    <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={9}>
+                      暂无代理
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>
