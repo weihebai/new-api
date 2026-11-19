@@ -135,6 +135,7 @@ var QuotaForInvitee = 0
 var AffRebateRatePercent = 0.0 // 全局返利比例（百分比 0-100，0=关闭）
 var AffRebatePerInviteeCap = 0 // 单个被邀请人累计返利上限（额度单位，0=无上限）
 var AffInviteeRebateEnabled = false // 代理回馈被邀请人：总开关
+var AffSecondLevelEnabled = false   // 二级分销：总开关
 var ChannelDisableThreshold = 5.0
 var AutomaticDisableChannelEnabled = false
 var AutomaticEnableChannelEnabled = false
