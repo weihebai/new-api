@@ -124,6 +124,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/agent/share", controller.SetAgentShare)
 				selfRoute.GET("/agent/affiliates", controller.GetAgentAffiliates)
 				selfRoute.POST("/agent/grant_test_quota", controller.GrantTestQuota)
+				selfRoute.POST("/agent/withdraw", middleware.CriticalRateLimit(), controller.SubmitRebateWithdraw)
+				selfRoute.GET("/agent/withdraws", controller.GetMyRebateWithdraws)
 				selfRoute.GET("/topup/info", controller.GetTopUpInfo)
 				selfRoute.GET("/topup/self", controller.GetUserTopUps)
 				selfRoute.POST("/topup", middleware.CriticalRateLimit(), controller.TopUp)
@@ -179,6 +181,9 @@ func SetApiRouter(router *gin.Engine) {
 				adminRoute.POST("/agent/domains/:id/budget", controller.AdminSetAgentDomainBudget)
 				adminRoute.GET("/agent/agents", controller.AdminListAgents)
 				adminRoute.POST("/agent/:user_id/revoke", controller.AdminRevokeAgent)
+				adminRoute.GET("/agent/withdraws", controller.AdminListRebateWithdraws)
+				adminRoute.POST("/agent/withdraws/:id/pay", controller.AdminPayRebateWithdraw)
+				adminRoute.POST("/agent/withdraws/:id/reject", controller.AdminRejectRebateWithdraw)
 				adminRoute.DELETE("/:id", controller.DeleteUser)
 				adminRoute.DELETE("/:id/reset_passkey", controller.AdminResetPasskey)
 
