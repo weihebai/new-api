@@ -767,8 +767,11 @@ func UpdateChannelBalance(c *gin.Context) {
 	}
 	channel, err := model.CacheGetChannel(id)
 	if err != nil {
-		common.ApiError(c, err)
-		return
+		channel, err = model.GetChannelById(id, true)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 	if channel.Type == constant.ChannelTypeTaskPlugin {
 		c.JSON(http.StatusOK, gin.H{"success": false, "message": "Task Plugin channels do not support balance queries"})
