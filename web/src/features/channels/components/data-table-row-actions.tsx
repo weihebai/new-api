@@ -33,6 +33,7 @@ import {
   Trash2,
   RefreshCw,
   Loader2,
+  Percent,
 } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -70,6 +71,7 @@ import {
 } from '../lib'
 import type { Channel } from '../types'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
+import { ChannelCostDialog } from './dialogs/channel-cost-dialog'
 import { useChannels } from './channels-provider'
 
 interface DataTableRowActionsProps {
@@ -84,6 +86,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [costDialogOpen, setCostDialogOpen] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
   const [isTogglingStatus, setIsTogglingStatus] = useState(false)
 
@@ -288,6 +291,14 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             </DropdownMenuShortcut>
           </DropdownMenuItem>
 
+          {/* 成本倍率 */}
+          <DropdownMenuItem onClick={() => setCostDialogOpen(true)}>
+            成本倍率
+            <DropdownMenuShortcut>
+              <Percent size={16} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+
           {/* Fetch Models */}
           <DropdownMenuItem onClick={handleFetchModels}>
             {t('Fetch Models')}
@@ -365,6 +376,12 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <ChannelCostDialog
+        open={costDialogOpen}
+        onOpenChange={setCostDialogOpen}
+        channel={channel}
+      />
 
       <ConfirmDialog
         open={deleteConfirmOpen}

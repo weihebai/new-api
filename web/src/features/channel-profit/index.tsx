@@ -33,6 +33,7 @@ type UpstreamChannel = {
 
 export function ChannelProfit() {
   const [rows, setRows] = useState<ProfitRow[]>([])
+  const [channels, setChannels] = useState<UpstreamChannel[]>([])
   const [threshold, setThreshold] = useState('10')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,9 +41,13 @@ export function ChannelProfit() {
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get('/api/channel-cost/profits')
+      const [res, chRes] = await Promise.all([
+        api.get('/api/channel-cost/profits'),
+        api.get('/api/ratio_sync/channels'),
+      ])
       setRows((res.data?.data?.items as ProfitRow[]) || [])
       setThreshold(String(res.data?.data?.threshold ?? 10))
+      setChannels((chRes.data?.data as UpstreamChannel[]) || [])
     } catch {
       setMsg('加载失败')
     }
@@ -184,12 +189,18 @@ export function ChannelProfit() {
                 拉取失败的上游渠道需手工录入成本倍率；成本倍率填上游的 model_ratio。
               </div>
               <div className='flex flex-wrap items-end gap-2'>
-                <Input
-                  placeholder='渠道ID'
+                <select
                   value={form.channelId}
                   onChange={(e) => setForm({ ...form, channelId: e.target.value })}
-                  className='w-24'
-                />
+                  className='h-9 rounded-md border bg-transparent px-2 text-sm'
+                >
+                  <option value=''>选择渠道</option>
+                  {channels.map((channel) => (
+                    <option key={channel.id} value={String(channel.id)}>
+                      {channel.name}（#{channel.id}）
+                    </option>
+                  ))}
+                </select>
                 <Input
                   placeholder='模型名'
                   value={form.model}
