@@ -86,6 +86,7 @@ import {
   getUser,
   getGroups,
   setUserInviter,
+  manualTopUp,
   getPermissionCatalog,
 } from '../api'
 import { BINDING_FIELDS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
@@ -261,6 +262,34 @@ export function UsersMutateDrawer({
 
   const [inviterInput, setInviterInput] = useState('')
   const [inviterSaving, setInviterSaving] = useState(false)
+  const [topupAmount, setTopupAmount] = useState('')
+  const [topupRemark, setTopupRemark] = useState('')
+  const [topupSaving, setTopupSaving] = useState(false)
+
+  const doManualTopUp = async () => {
+    if (!currentRow) return
+    const amount = Number(topupAmount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('请输入正确的金额')
+      return
+    }
+    setTopupSaving(true)
+    try {
+      const result = requireServerSuccess(
+        await manualTopUp(currentRow.id, amount, topupRemark)
+      )
+      if (result.success) {
+        toast.success('已入账')
+        setTopupAmount('')
+        setTopupRemark('')
+        triggerRefresh()
+      }
+    } catch (error) {
+      handleServerError(error, t('Failed to update'))
+    } finally {
+      setTopupSaving(false)
+    }
+  }
 
   const bindInviter = async (clear = false) => {
     if (!currentRow) return
@@ -357,6 +386,44 @@ export function UsersMutateDrawer({
                       解除
                     </Button>
                   </div>
+                </SideDrawerSection>
+              ) : null}
+
+              {isUpdate ? (
+                <SideDrawerSection>
+                  <h3 className='text-sm font-medium'>
+                    线下手工充值（计入返利）
+                  </h3>
+                  <div className='flex items-end gap-2 pt-2'>
+                    <div className='w-32'>
+                      <Label>金额</Label>
+                      <Input
+                        type='number'
+                        min={0}
+                        value={topupAmount}
+                        onChange={(e) => setTopupAmount(e.target.value)}
+                        placeholder='如 100'
+                      />
+                    </div>
+                    <div className='flex-1'>
+                      <Label>备注</Label>
+                      <Input
+                        value={topupRemark}
+                        onChange={(e) => setTopupRemark(e.target.value)}
+                        placeholder='线下收款备注'
+                      />
+                    </div>
+                    <Button
+                      type='button'
+                      onClick={doManualTopUp}
+                      disabled={topupSaving}
+                    >
+                      入账
+                    </Button>
+                  </div>
+                  <p className='text-muted-foreground mt-1 text-xs'>
+                    会生成一条充值单并按当前规则给邀请人产生返利；与「调整额度」不同。
+                  </p>
                 </SideDrawerSection>
               ) : null}
 

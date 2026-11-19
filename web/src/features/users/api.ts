@@ -229,6 +229,15 @@ export async function getPermissionCatalog(): Promise<PermissionCatalog> {
 /**
  * Get user's custom OAuth bindings (admin)
  */
+export async function manualTopUp(
+  id: number,
+  amount: number,
+  remark: string
+): Promise<ApiResponse<{ trade_no: string; quota: number }>> {
+  const res = await api.post(`/api/user/${id}/manual_topup`, { amount, remark })
+  return res.data
+}
+
 export async function setUserInviter(
   id: number,
   inviter: string,
