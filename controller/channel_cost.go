@@ -73,17 +73,22 @@ func BulkSetChannelCosts(c *gin.Context) {
 	var req struct {
 		ChannelId int                `json:"channel_id"`
 		Ratios    map[string]float64 `json:"ratios"`
+		Source    string             `json:"source"`
 	}
 	if err := common.DecodeJson(c.Request.Body, &req); err != nil || req.ChannelId <= 0 || len(req.Ratios) == 0 {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
+	}
+	source := req.Source
+	if source != "manual" {
+		source = "pulled"
 	}
 	saved := 0
 	for name, ratio := range req.Ratios {
 		if strings.TrimSpace(name) == "" || ratio < 0 {
 			continue
 		}
-		if err := model.SetChannelCostRatio(req.ChannelId, name, ratio, "pulled"); err != nil {
+		if err := model.SetChannelCostRatio(req.ChannelId, name, ratio, source); err != nil {
 			common.ApiError(c, err)
 			return
 		}

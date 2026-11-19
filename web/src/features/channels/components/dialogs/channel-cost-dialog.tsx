@@ -28,6 +28,7 @@ export function ChannelCostDialog({
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
+  const [uniform, setUniform] = useState('')
 
   const modelList = channel.models
     .split(',')
@@ -61,19 +62,34 @@ export function ChannelCostDialog({
       .finally(() => setLoading(false))
   }, [open, channel.id, channel.models])
 
+  const applyUniform = () => {
+    if (!uniform) return
+    const next: Record<string, string> = {}
+    for (const model of modelList) next[model] = uniform
+    setValues(next)
+  }
+
   const save = async () => {
     setSaving(true)
     setMsg('')
     try {
+      const ratios: Record<string, number> = {}
       for (const model of modelList) {
         const raw = values[model]
         if (!raw) continue
-        await api.post('/api/channel-cost/costs', {
-          channel_id: channel.id,
-          model_name: model,
-          cost_ratio: Number(raw),
-        })
+        const ratio = Number(raw)
+        if (!Number.isFinite(ratio) || ratio < 0) continue
+        ratios[model] = ratio
       }
+      if (Object.keys(ratios).length === 0) {
+        setMsg('请至少填写一个成本倍率')
+        return
+      }
+      await api.post('/api/channel-cost/costs/bulk', {
+        channel_id: channel.id,
+        ratios,
+        source: 'manual',
+      })
       setMsg('已保存')
     } catch {
       setMsg('保存失败')
@@ -101,6 +117,20 @@ export function ChannelCostDialog({
     >
       <div className='space-y-3 py-2'>
         {msg ? <div className='text-xs text-amber-600'>{msg}</div> : null}
+        <div className='flex flex-wrap items-end gap-2 rounded-md border p-2'>
+          <div className='min-w-0 flex-1 text-xs text-muted-foreground'>
+            统一成本倍率（同一上游分组的渠道通常一致）
+          </div>
+          <Input
+            className='w-28'
+            placeholder='如 0.5'
+            value={uniform}
+            onChange={(e) => setUniform(e.target.value)}
+          />
+          <Button size='sm' variant='outline' onClick={applyUniform}>
+            应用到全部
+          </Button>
+        </div>
         {loading ? (
           <div className='text-muted-foreground text-xs'>加载中…</div>
         ) : null}
