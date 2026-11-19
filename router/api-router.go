@@ -341,6 +341,15 @@ func SetApiRouter(router *gin.Engine) {
 		handlePermissionRoute(apiRouter.Group("", middleware.DisableCache(), middleware.AdminAuth()), http.MethodGet, "/audit", authz.AuditRead, controller.GetAuditLogs)
 		apiRouter.GET("/audit/self", middleware.DisableCache(), middleware.UserAuth(), controller.GetAuditLogs)
 		logRoute := apiRouter.Group("/log")
+		channelCostRoute := apiRouter.Group("/channel-cost")
+		channelCostRoute.Use(middleware.AdminAuth())
+		{
+			channelCostRoute.GET("/costs", controller.GetChannelCosts)
+			channelCostRoute.POST("/costs", controller.SetChannelCost)
+			channelCostRoute.POST("/costs/bulk", controller.BulkSetChannelCosts)
+			channelCostRoute.DELETE("/costs", controller.DeleteChannelCost)
+			channelCostRoute.GET("/profits", controller.GetChannelProfits)
+		}
 		logRoute.GET("/", middleware.AdminAuth(), controller.GetAllLogs)
 		logRoute.GET("/stat", middleware.AdminAuth(), controller.GetLogsStat)
 		logRoute.GET("/self/stat", middleware.UserAuth(), controller.GetLogsSelfStat)

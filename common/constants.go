@@ -138,6 +138,7 @@ var AffInviteeRebateEnabled = false // 代理回馈被邀请人：总开关
 var AffSecondLevelEnabled = false   // 二级分销：总开关
 var AffWithdrawMinQuota = 0         // 返利提现最低额度（0=不限）
 var AffWithdrawFeePercent = 0.0     // 返利提现手续费比例（%）
+var ChannelProfitThreshold = 10     // 渠道毛利率预警阈值（%）
 var ChannelDisableThreshold = 5.0
 var AutomaticDisableChannelEnabled = false
 var AutomaticEnableChannelEnabled = false

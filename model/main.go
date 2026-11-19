@@ -380,6 +380,7 @@ func migrateDB() error {
 		&AffRebateRate{},
 		&AgentLevel{},
 		&AgentDomain{},
+		&ChannelCostRatio{},
 		&TestQuotaGrant{},
 		&RebateWithdrawRequest{},
 	)
