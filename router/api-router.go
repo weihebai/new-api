@@ -181,7 +181,7 @@ func SetApiRouter(router *gin.Engine) {
 				adminRoute.POST("/agent/domains/:id/budget", controller.AdminSetAgentDomainBudget)
 				adminRoute.GET("/agent/agents", controller.AdminListAgents)
 				adminRoute.POST("/agent/:user_id/revoke", controller.AdminRevokeAgent)
-				adminRoute.GET("/agent/withdraws", controller.AdminListRebateWithdraws)
+				adminRoute.GET("/agent/withdraw/requests", controller.AdminListRebateWithdraws)
 				adminRoute.POST("/agent/withdraws/:id/pay", controller.AdminPayRebateWithdraw)
 				adminRoute.POST("/agent/withdraws/:id/reject", controller.AdminRejectRebateWithdraw)
 				adminRoute.DELETE("/:id", controller.DeleteUser)
