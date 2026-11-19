@@ -790,6 +790,26 @@ export function useCommonLogsColumns(
         },
       },
 
+      ...(isAdmin
+        ? [
+            {
+              accessorKey: 'upstream_cost',
+              header: t('上游消耗'),
+              cell: ({ row }: any) => {
+                const log = row.original
+                if (!isDisplayableLogType(log.type)) return null
+                const upstreamCost = row.getValue('upstream_cost') as number
+                if (!upstreamCost) return null
+                return (
+                  <span className='tabular-nums'>
+                    {formatLogQuota(upstreamCost)}
+                  </span>
+                )
+              },
+            },
+          ]
+        : []),
+
       {
         accessorKey: 'use_time',
         header: t('Timing'),

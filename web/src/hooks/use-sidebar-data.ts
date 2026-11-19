@@ -35,6 +35,7 @@ import {
   Ticket,
   User,
   Users,
+  TrendingUp,
   Wallet,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -163,6 +164,12 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('代理管理'),
             url: '/agent-admin',
             icon: Users,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
+            title: t('渠道利润'),
+            url: '/channel-profit',
+            icon: TrendingUp,
             requiredRole: ROLE.SUPER_ADMIN,
           },
           {
