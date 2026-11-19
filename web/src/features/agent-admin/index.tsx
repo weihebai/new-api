@@ -23,6 +23,12 @@ type DomainRow = {
   test_quota_used: number
 }
 
+type UserOption = {
+  id: number
+  username: string
+  email?: string
+}
+
 export function AgentAdmin() {
   const [levels, setLevels] = useState<Level[]>([])
   const [domains, setDomains] = useState<DomainRow[]>([])
@@ -30,8 +36,12 @@ export function AgentAdmin() {
   const [rate, setRate] = useState('20')
   const [rate2, setRate2] = useState('5')
   const [sort, setSort] = useState('0')
-  const [assignUser, setAssignUser] = useState('')
-  const [assignLevel, setAssignLevel] = useState('')
+
+  const [assignLevelId, setAssignLevelId] = useState('')
+  const [userKeyword, setUserKeyword] = useState('')
+  const [userResults, setUserResults] = useState<UserOption[]>([])
+  const [selectedUser, setSelectedUser] = useState<UserOption | null>(null)
+
   const [msg, setMsg] = useState('')
 
   const load = useCallback(async () => {
@@ -80,31 +90,45 @@ export function AgentAdmin() {
     }
   }
 
-  const assign = async () => {
+  const searchUsers = async () => {
     setMsg('')
     try {
+      const res = await api.get('/api/user/search', {
+        params: { keyword: userKeyword, p: 1, page_size: 10 },
+      })
+      const items = (res.data?.data?.items as UserOption[]) || []
+      setUserResults(items)
+      if (items.length === 0) setMsg('未找到用户')
+    } catch {
+      setMsg('搜索失败')
+    }
+  }
+
+  const assign = async () => {
+    setMsg('')
+    if (!selectedUser) {
+      setMsg('请先搜索并选择一个用户')
+      return
+    }
+    if (!assignLevelId) {
+      setMsg('请选择等级')
+      return
+    }
+    try {
       const res = await api.post('/api/user/agent/assign', {
-        user_id: Number(assignUser),
-        level_id: Number(assignLevel),
+        user_id: selectedUser.id,
+        level_id: Number(assignLevelId),
       })
       if (res.data?.success) {
-        setMsg('已分配等级（该用户即成为代理）')
+        setMsg(`已将用户 ${selectedUser.username} 设为代理并分配等级`)
+        setSelectedUser(null)
+        setUserResults([])
+        setUserKeyword('')
       } else {
         setMsg(res.data?.message || '分配失败')
       }
     } catch {
       setMsg('分配失败')
-    }
-  }
-
-  const toggleDomain = async (d: DomainRow) => {
-    try {
-      await api.post(`/api/user/agent/domains/${d.id}/status`, {
-        status: d.status === 1 ? 0 : 1,
-      })
-      void load()
-    } catch {
-      setMsg('操作失败')
     }
   }
 
@@ -121,10 +145,21 @@ export function AgentAdmin() {
     }
   }
 
+  const toggleDomain = async (d: DomainRow) => {
+    try {
+      await api.post(`/api/user/agent/domains/${d.id}/status`, {
+        status: d.status === 1 ? 0 : 1,
+      })
+      void load()
+    } catch {
+      setMsg('操作失败')
+    }
+  }
+
   return (
     <div className='mx-auto w-full max-w-5xl space-y-4 p-4'>
       <h1 className='text-lg font-semibold'>代理管理</h1>
-      {msg ? <div className='text-destructive text-xs'>{msg}</div> : null}
+      {msg ? <div className='text-xs text-amber-600'>{msg}</div> : null}
 
       <Card>
         <CardContent className='space-y-3 p-3'>
@@ -158,10 +193,57 @@ export function AgentAdmin() {
               ))}
             </tbody>
           </table>
-          <div className='flex flex-wrap items-end gap-2 border-t pt-2'>
-            <Input placeholder='用户ID' value={assignUser} onChange={(e) => setAssignUser(e.target.value)} className='w-28' />
-            <Input placeholder='等级ID' value={assignLevel} onChange={(e) => setAssignLevel(e.target.value)} className='w-28' />
-            <Button size='sm' onClick={assign}>分配等级</Button>
+
+          <div className='space-y-2 border-t pt-2'>
+            <div className='text-xs font-semibold'>给用户分配等级（分配即成为代理）</div>
+            <div className='flex flex-wrap items-end gap-2'>
+              <Input
+                placeholder='搜索用户名/邮箱'
+                value={userKeyword}
+                onChange={(e) => setUserKeyword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void searchUsers()
+                }}
+                className='w-56'
+              />
+              <Button size='sm' variant='outline' onClick={searchUsers}>搜索</Button>
+              <select
+                value={assignLevelId}
+                onChange={(e) => setAssignLevelId(e.target.value)}
+                className='h-9 rounded-md border bg-transparent px-2 text-sm'
+              >
+                <option value=''>选择等级</option>
+                {levels.map((l) => (
+                  <option key={l.id} value={String(l.id)}>
+                    {l.name}（一级{l.rate_percent}% / 二级{l.rate2_percent}%）
+                  </option>
+                ))}
+              </select>
+              <Button size='sm' onClick={assign}>分配等级</Button>
+            </div>
+            {selectedUser ? (
+              <div className='text-xs'>
+                已选用户：{selectedUser.username}（ID {selectedUser.id}）
+                <Button size='sm' variant='ghost' onClick={() => setSelectedUser(null)}>清除</Button>
+              </div>
+            ) : null}
+            {userResults.length > 0 ? (
+              <div className='max-h-40 overflow-y-auto rounded-md border'>
+                {userResults.map((u) => (
+                  <button
+                    key={u.id}
+                    type='button'
+                    onClick={() => {
+                      setSelectedUser(u)
+                      setUserResults([])
+                    }}
+                    className='block w-full px-2 py-1 text-left text-xs hover:bg-muted'
+                  >
+                    {u.username}（ID {u.id}）{u.email ? ` · ${u.email}` : ''}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         </CardContent>
       </Card>
