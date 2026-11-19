@@ -74,6 +74,8 @@ export function AgentCenterCard({
   const [footer, setFooter] = useState('')
   const [homeContent, setHomeContent] = useState('')
   const [share, setShare] = useState('0')
+  const [grantUser, setGrantUser] = useState('')
+  const [grantQuota, setGrantQuota] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -143,6 +145,28 @@ export function AgentCenterCard({
       }
     } catch {
       setMessage(t('Save failed'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const grant = async () => {
+    setSaving(true)
+    setMessage('')
+    try {
+      const res = await api.post('/api/user/agent/grant_test_quota', {
+        username: grantUser,
+        quota: Number(grantQuota),
+      })
+      if (res.data?.success) {
+        setMessage('已发放')
+        setGrantQuota('')
+        void load()
+      } else {
+        setMessage(res.data?.message || '发放失败')
+      }
+    } catch {
+      setMessage('发放失败')
     } finally {
       setSaving(false)
     }
@@ -247,6 +271,34 @@ export function AgentCenterCard({
           </div>
           {message ? (
             <div className='text-muted-foreground text-xs'>{message}</div>
+          ) : null}
+        </div>
+
+        <div className='space-y-2 rounded-lg border p-3'>
+          <div className='text-xs font-semibold'>
+            发放测试额度（剩余 {info?.domain?.test_quota_remaining ?? 0}）
+          </div>
+          <div className='flex items-center gap-2'>
+            <Input
+              placeholder='用户名'
+              value={grantUser}
+              onChange={(e) => setGrantUser(e.target.value)}
+              className='w-40'
+            />
+            <Input
+              type='number'
+              min={0}
+              placeholder='额度'
+              value={grantQuota}
+              onChange={(e) => setGrantQuota(e.target.value)}
+              className='w-28'
+            />
+            <Button size='sm' disabled={saving || !info?.domain} onClick={grant}>
+              发放
+            </Button>
+          </div>
+          {!info?.domain ? (
+            <div className='text-muted-foreground text-xs'>请先绑定域名后再发放测试额度</div>
           ) : null}
         </div>
 

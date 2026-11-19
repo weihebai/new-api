@@ -58,6 +58,7 @@ const quotaSchema = z.object({
   AffRebateRatePercent: z.coerce.number().min(0).max(100),
   AffRebatePerInviteeCap: z.coerce.number().min(0),
   AffInviteeRebateEnabled: z.boolean(),
+  AffSecondLevelEnabled: z.boolean(),
   TopUpLink: z.string(),
   quota_setting: z.object({
     enable_free_model_pre_consume: z.boolean(),
@@ -371,6 +372,30 @@ export function QuotaSettingsSection({
                       <FormLabel>启用代理回馈被邀请人</FormLabel>
                       <FormDescription>
                         开启后，代理可把自身返利的一定比例（0–50%）回馈给被邀请人。
+                      </FormDescription>
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={updateOption.isPending}
+                      />
+                    </FormControl>
+                  </SettingsSwitchItem>
+                )}
+              />
+            </SettingsFormGridItem>
+
+            <SettingsFormGridItem span='full'>
+              <FormField
+                control={form.control}
+                name='AffSecondLevelEnabled'
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>启用二级分销（仅代理）</FormLabel>
+                      <FormDescription>
+                        开启后，代理的上级代理（按其等级的二级比例）可从下级代理带来的充值中获得额外返利（平台承担）。
                       </FormDescription>
                     </SettingsSwitchContent>
                     <FormControl>

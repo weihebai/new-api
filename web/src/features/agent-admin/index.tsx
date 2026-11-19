@@ -19,6 +19,8 @@ type DomainRow = {
   agent_user_id: number
   system_name: string
   status: number
+  test_quota_budget: number
+  test_quota_used: number
 }
 
 export function AgentAdmin() {
@@ -106,6 +108,19 @@ export function AgentAdmin() {
     }
   }
 
+  const setBudget = async (d: DomainRow) => {
+    const raw = window.prompt('设置测试额度预算', String(d.test_quota_budget ?? 0))
+    if (raw === null) return
+    const budget = Number(raw)
+    if (!Number.isFinite(budget) || budget < 0) return
+    try {
+      await api.post(`/api/user/agent/domains/${d.id}/budget`, { budget })
+      void load()
+    } catch {
+      setMsg('操作失败')
+    }
+  }
+
   return (
     <div className='mx-auto w-full max-w-5xl space-y-4 p-4'>
       <h1 className='text-lg font-semibold'>代理管理</h1>
@@ -160,6 +175,7 @@ export function AgentAdmin() {
                 <th className='py-1 pr-2'>域名</th>
                 <th className='py-1 pr-2'>代理用户ID</th>
                 <th className='py-1 pr-2'>站名</th>
+                <th className='py-1 pr-2'>测试预算/已用</th>
                 <th className='py-1 pr-2'>状态</th>
                 <th className='py-1 pr-2'>操作</th>
               </tr>
@@ -170,11 +186,15 @@ export function AgentAdmin() {
                   <td className='py-1 pr-2'>{d.domain}</td>
                   <td className='py-1 pr-2 tabular-nums'>{d.agent_user_id}</td>
                   <td className='py-1 pr-2'>{d.system_name}</td>
+                  <td className='py-1 pr-2 tabular-nums'>{d.test_quota_budget}/{d.test_quota_used}</td>
                   <td className='py-1 pr-2'>{d.status === 1 ? '启用' : '停用'}</td>
                   <td className='py-1 pr-2'>
-                    <Button size='sm' variant='outline' onClick={() => toggleDomain(d)}>
-                      {d.status === 1 ? '停用' : '启用'}
-                    </Button>
+                    <div className='flex gap-1'>
+                      <Button size='sm' variant='outline' onClick={() => setBudget(d)}>预算</Button>
+                      <Button size='sm' variant='outline' onClick={() => toggleDomain(d)}>
+                        {d.status === 1 ? '停用' : '启用'}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
