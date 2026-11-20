@@ -798,11 +798,17 @@ export function useCommonLogsColumns(
               cell: ({ row }: any) => {
                 const log = row.original
                 if (!isDisplayableLogType(log.type)) return null
-                const upstreamCost = row.getValue('upstream_cost') as number
-                if (!upstreamCost) return null
+                const total = row.getValue('upstream_cost') as number
+                if (!total) return null
+                const parts = [
+                  `输入 ${formatLogQuota(log.upstream_input_cost || 0)}`,
+                  `输出 ${formatLogQuota(log.upstream_completion_cost || 0)}`,
+                  `缓存读 ${formatLogQuota(log.upstream_cache_read_cost || 0)}`,
+                  `缓存写 ${formatLogQuota(log.upstream_cache_create_cost || 0)}`,
+                ]
                 return (
-                  <span className='tabular-nums'>
-                    {formatLogQuota(upstreamCost)}
+                  <span className='tabular-nums' title={parts.join(' · ')}>
+                    {formatLogQuota(total)}
                   </span>
                 )
               },

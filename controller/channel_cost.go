@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"math"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -9,32 +8,6 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 )
-
-// fillLogUpstreamCost 为管理端日志补充「上游渠道消耗」，按渠道成本倍率与售价倍率折算。
-func fillLogUpstreamCost(logs []*model.Log) {
-	if len(logs) == 0 {
-		return
-	}
-	costs, err := model.GetChannelCostMap()
-	if err != nil || len(costs) == 0 {
-		return
-	}
-	for _, item := range logs {
-		if item == nil || item.Quota <= 0 {
-			continue
-		}
-		costRatio, ok := costs[model.ChannelCostKey(item.ChannelId, item.ModelName)]
-		if !ok || costRatio <= 0 {
-			continue
-		}
-		modelRatio, _, _ := ratio_setting.GetModelRatio(item.ModelName)
-		saleRatio := modelRatio * ratio_setting.GetGroupRatio(item.Group)
-		if saleRatio <= 0 {
-			continue
-		}
-		item.UpstreamCost = int(math.Round(float64(item.Quota) * costRatio / saleRatio))
-	}
-}
 
 func GetChannelCosts(c *gin.Context) {
 	rows, err := model.GetChannelCostRatios()

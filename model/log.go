@@ -76,7 +76,12 @@ type Log struct {
 	RequestId         string `json:"request_id,omitempty" gorm:"type:varchar(64);index:idx_logs_request_id;default:''"`
 	UpstreamRequestId string `json:"upstream_request_id,omitempty" gorm:"type:varchar(128);index:idx_logs_upstream_request_id;default:''"`
 	Other             string `json:"other"`
-	UpstreamCost      int    `json:"upstream_cost" gorm:"-"`
+	// 上游成本细分（额度单位），在消费日志写入时按当时渠道成本倍率计算并落库。
+	UpstreamInputCost        int `json:"upstream_input_cost" gorm:"default:0"`
+	UpstreamCompletionCost   int `json:"upstream_completion_cost" gorm:"default:0"`
+	UpstreamCacheReadCost    int `json:"upstream_cache_read_cost" gorm:"default:0"`
+	UpstreamCacheCreateCost  int `json:"upstream_cache_create_cost" gorm:"default:0"`
+	UpstreamCost             int `json:"upstream_cost" gorm:"default:0"`
 }
 
 // don't use iota, avoid change log type value
@@ -364,6 +369,11 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		Content:          content,
 		PromptTokens:     params.PromptTokens,
 		CompletionTokens: params.CompletionTokens,
+		UpstreamInputCost:       0,
+		UpstreamCompletionCost:  0,
+		UpstreamCacheReadCost:   0,
+		UpstreamCacheCreateCost: 0,
+		UpstreamCost:            0,
 		TokenName:        params.TokenName,
 		ModelName:        params.ModelName,
 		Quota:            params.Quota,
@@ -382,6 +392,10 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		UpstreamRequestId: upstreamRequestId,
 		Other:             otherStr,
 	}
+	log.UpstreamInputCost, log.UpstreamCompletionCost, log.UpstreamCacheReadCost,
+		log.UpstreamCacheCreateCost, log.UpstreamCost = computeLogUpstreamCost(
+		params.ChannelId, params.ModelName, params.Group,
+		params.PromptTokens, params.CompletionTokens, other)
 	err := createLog(log)
 	if err != nil {
 		logger.LogError(c, common.LogText("failed to record log: %s", err.Error()))
