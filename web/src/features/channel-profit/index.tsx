@@ -75,57 +75,34 @@ export function ChannelProfit() {
     setBusy(true)
     setMsg('')
     try {
-      const chRes = await api.get('/api/ratio_sync/channels')
-      const channels = (chRes.data?.data as UpstreamChannel[]) || []
-      if (channels.length === 0) {
-        setMsg('没有可拉取的渠道')
-        return
-      }
-      const ids = channels.map((c) => c.id)
-      const res = await api.post('/api/ratio_sync/fetch', {
-        channel_ids: ids,
-        timeout: 10,
-        include_unchanged: true,
-      })
-      const prices = (res.data?.data?.prices || {}) as Record<
-        string,
-        { upstreams?: Record<string, Record<string, number | string>> }
-      >
-      const nameToId = new Map(channels.map((c) => [`${c.name}(${c.id})`, c.id]))
-      const byChannel: Record<number, Record<string, number>> = {}
-      for (const [model, value] of Object.entries(prices)) {
-        for (const [upName, values] of Object.entries(value.upstreams || {})) {
-          const id = nameToId.get(upName)
-          if (!id) continue
-          const ratio = Number(values.model_ratio)
-          if (!Number.isFinite(ratio) || ratio <= 0) continue
-          byChannel[id] = byChannel[id] || {}
-          byChannel[id][model] = ratio
+      const notices: string[] = []
+      let saved = 0
+      for (const channel of channels.filter((channel) => channel.id > 0)) {
+        try {
+          const { data } = await api.post(
+            `/api/channel-cost/pricing/${channel.id}/fetch`,
+            { format: 'auto' }
+          )
+          if (!data.success) {
+            notices.push(`${channel.name}: ${data.message}`)
+            continue
+          }
+          if (data.data.needs_group) {
+            notices.push(`${channel.name}: 请在渠道成本配置中选择上游分组`)
+            continue
+          }
+          saved += data.data.saved
+          notices.push(
+            ...data.data.skipped.map(
+              (reason: string) => `${channel.name}: ${reason}`
+            )
+          )
+        } catch {
+          notices.push(`${channel.name}: 拉取失败，原价格快照已保留`)
         }
       }
-      let saved = 0
-      for (const [id, ratios] of Object.entries(byChannel)) {
-        if (Object.keys(ratios).length === 0) continue
-        await api.post('/api/channel-cost/costs/bulk', {
-          channel_id: Number(id),
-          ratios,
-        })
-        saved += Object.keys(ratios).length
-      }
-      const failed = ((res.data?.data?.test_results || []) as any[]).filter(
-        (item) => item.status === 'error'
-      )
       await load()
-      setMsg(
-        `已拉取并保存 ${saved} 条成本倍率` +
-          (failed.length > 0
-            ? `；${failed.length} 个渠道不支持拉取（${failed
-                .map((x) => x.name)
-                .join('、')}），请手工录入`
-            : '')
-      )
-    } catch {
-      setMsg('拉取失败')
+      setMsg(`已保存 ${saved} 条上游价格规则。${notices.join('；')}`)
     } finally {
       setBusy(false)
     }
@@ -168,7 +145,7 @@ export function ChannelProfit() {
               <div className='text-sm font-semibold'>拉取与阈值</div>
               <div className='flex flex-wrap items-end gap-2'>
                 <Button size='sm' disabled={busy} onClick={pull}>
-                  {busy ? '拉取中…' : '拉取上游倍率'}
+                  {busy ? '拉取中…' : '拉取完整上游价格'}
                 </Button>
                 <Input
                   type='number'
@@ -177,7 +154,9 @@ export function ChannelProfit() {
                   className='w-24'
                   placeholder='阈值%'
                 />
-                <span className='text-muted-foreground text-xs'>毛利率低于该值预警</span>
+                <span className='text-muted-foreground text-xs'>
+                  毛利率低于该值预警
+                </span>
                 <Button size='sm' variant='outline' onClick={saveThreshold}>
                   保存阈值
                 </Button>
@@ -186,12 +165,15 @@ export function ChannelProfit() {
                 </Button>
               </div>
               <div className='text-muted-foreground text-xs'>
-                拉取失败的上游渠道需手工录入成本倍率；成本倍率填上游的 model_ratio。
+                完整价格及计费方式请在「渠道管理 →
+                成本倍率」维护。下方为旧版倍率概览；旧倍率不用于新日志成本计算。
               </div>
               <div className='flex flex-wrap items-end gap-2'>
                 <select
                   value={form.channelId}
-                  onChange={(e) => setForm({ ...form, channelId: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, channelId: e.target.value })
+                  }
                   className='h-9 rounded-md border bg-transparent px-2 text-sm'
                 >
                   <option value=''>选择渠道</option>
@@ -222,7 +204,9 @@ export function ChannelProfit() {
 
           <Card>
             <CardContent className='space-y-3 p-4'>
-              <div className='text-sm font-semibold'>利润概览（{sorted.length}）</div>
+              <div className='text-sm font-semibold'>
+                利润概览（{sorted.length}）
+              </div>
               <div className='rounded-md border'>
                 <Table>
                   <TableHeader>
@@ -230,21 +214,34 @@ export function ChannelProfit() {
                       <TableHead className='h-9 px-4 text-xs'>渠道</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>分组</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>模型</TableHead>
-                      <TableHead className='h-9 px-4 text-xs'>售价倍率</TableHead>
-                      <TableHead className='h-9 px-4 text-xs'>成本倍率</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>
+                        售价倍率
+                      </TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>
+                        成本倍率
+                      </TableHead>
                       <TableHead className='h-9 px-4 text-xs'>毛利率</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>状态</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {sorted.map((row) => (
-                      <TableRow key={`${row.channel_id}-${row.group}-${row.model_name}`}>
+                      <TableRow
+                        key={`${row.channel_id}-${row.group}-${row.model_name}`}
+                      >
                         <TableCell className='px-4 py-3 text-sm'>
                           {row.channel_name}
-                          <span className='text-muted-foreground'> #{row.channel_id}</span>
+                          <span className='text-muted-foreground'>
+                            {' '}
+                            #{row.channel_id}
+                          </span>
                         </TableCell>
-                        <TableCell className='px-4 py-3 text-sm'>{row.group}</TableCell>
-                        <TableCell className='px-4 py-3 text-sm'>{row.model_name}</TableCell>
+                        <TableCell className='px-4 py-3 text-sm'>
+                          {row.group}
+                        </TableCell>
+                        <TableCell className='px-4 py-3 text-sm'>
+                          {row.model_name}
+                        </TableCell>
                         <TableCell className='px-4 py-3 text-sm tabular-nums'>
                           {row.sale_ratio.toFixed(3)}
                         </TableCell>
@@ -255,16 +252,25 @@ export function ChannelProfit() {
                           {row.margin_pct.toFixed(1)}%
                         </TableCell>
                         <TableCell className='px-4 py-3 text-sm'>
-                          <Badge variant={row.margin_pct < 0 ? 'destructive' : row.low_profit ? 'outline' : 'secondary'}>
-                            {row.margin_pct < 0 ? '亏损' : row.low_profit ? '低毛利' : '正常'}
-                          </Badge>
+                          {row.margin_pct < 0 && (
+                            <Badge variant='destructive'>亏损</Badge>
+                          )}
+                          {row.margin_pct >= 0 && row.low_profit && (
+                            <Badge variant='outline'>低毛利</Badge>
+                          )}
+                          {row.margin_pct >= 0 && !row.low_profit && (
+                            <Badge variant='secondary'>正常</Badge>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
                     {sorted.length === 0 ? (
                       <TableRow>
-                        <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={7}>
-                          暂无数据，先拉取上游倍率或手工录入成本
+                        <TableCell
+                          className='text-muted-foreground px-4 py-6 text-center text-sm'
+                          colSpan={7}
+                        >
+                          暂无数据，先拉取完整上游价格或手工录入成本
                         </TableCell>
                       </TableRow>
                     ) : null}

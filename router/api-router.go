@@ -178,6 +178,7 @@ func SetApiRouter(router *gin.Engine) {
 				adminRoute.POST("/agent/assign", controller.AdminAssignAgentLevel)
 				adminRoute.GET("/agent/domains", controller.AdminListAgentDomains)
 				adminRoute.POST("/agent/domains/:id/status", controller.AdminSetAgentDomainStatus)
+				adminRoute.POST("/agent/domains/:id/session-approval", middleware.RootAuth(), controller.AdminApproveAgentDomainSession)
 				adminRoute.POST("/agent/domains/:id/budget", controller.AdminSetAgentDomainBudget)
 				adminRoute.POST("/:id/inviter", controller.AdminSetUserInviter)
 				adminRoute.POST("/:id/manual_topup", controller.AdminManualTopUp)
@@ -351,6 +352,9 @@ func SetApiRouter(router *gin.Engine) {
 			channelCostRoute.POST("/costs/bulk", controller.BulkSetChannelCosts)
 			channelCostRoute.DELETE("/costs", controller.DeleteChannelCost)
 			channelCostRoute.GET("/profits", controller.GetChannelProfits)
+			channelCostRoute.GET("/pricing/:id", controller.GetChannelCostPricing)
+			channelCostRoute.POST("/pricing/:id", middleware.RootAuth(), controller.SaveChannelCostPricing)
+			channelCostRoute.POST("/pricing/:id/fetch", middleware.RootAuth(), middleware.CriticalRateLimit(), controller.FetchChannelCostPricing)
 		}
 		logRoute.GET("/", middleware.AdminAuth(), controller.GetAllLogs)
 		logRoute.GET("/stat", middleware.AdminAuth(), controller.GetLogsStat)

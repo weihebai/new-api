@@ -381,6 +381,7 @@ func migrateDB() error {
 		&AgentLevel{},
 		&AgentDomain{},
 		&ChannelCostRatio{},
+		&ChannelCostPricing{},
 		&TestQuotaGrant{},
 		&RebateWithdrawRequest{},
 	)

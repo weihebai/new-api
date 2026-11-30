@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func agentOk(c *gin.Context, data any) {
@@ -108,12 +109,19 @@ func SaveAgentDomain(c *gin.Context) {
 		return
 	}
 	if existing != nil {
-		existing.Domain = nd
-		existing.SystemName = req.SystemName
-		existing.Logo = req.Logo
-		existing.Footer = req.Footer
-		existing.HomeContent = req.HomeContent
-		if err := model.DB.Save(existing).Error; err != nil {
+		if err := model.DB.Transaction(func(tx *gorm.DB) error {
+			row := tx.Model(&model.AgentDomain{}).Where("id = ? AND agent_user_id = ?", existing.Id, userId)
+			updates := map[string]any{
+				"system_name": req.SystemName, "logo": req.Logo,
+				"footer": req.Footer, "home_content": req.HomeContent,
+			}
+			if err := row.Session(&gorm.Session{}).Where("domain = ?", nd).Updates(updates).Error; err != nil {
+				return err
+			}
+			updates["domain"] = nd
+			updates["session_origin_approved"] = false
+			return row.Where("domain <> ?", nd).Updates(updates).Error
+		}); err != nil {
 			common.ApiError(c, err)
 			return
 		}
@@ -292,6 +300,35 @@ func AdminListAgentDomains(c *gin.Context) {
 	agentOk(c, domains)
 }
 
+func AdminApproveAgentDomainSession(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Param("id"))
+	var req struct {
+		Domain string `json:"domain"`
+	}
+	if id <= 0 || common.DecodeJson(c.Request.Body, &req) != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	origin, err := common.NormalizeOrigin("https://" + req.Domain)
+	if err != nil || req.Domain == "" || origin != "https://"+req.Domain || strings.Contains(req.Domain, ":") {
+		common.ApiErrorT(c, "Invalid domain")
+		return
+	}
+	result := model.DB.Model(&model.AgentDomain{}).
+		Where("id = ? AND domain = ? AND status = ?", id, req.Domain, 1).
+		Update("session_origin_approved", true)
+	if result.Error != nil {
+		common.ApiError(c, result.Error)
+		return
+	}
+	if result.RowsAffected == 0 {
+		common.ApiErrorT(c, "The domain has changed or is disabled. Refresh the list and try again.")
+		return
+	}
+	recordManageAudit(c, "agent.domain_session_approve", map[string]any{"id": id, "domain": req.Domain})
+	agentOk(c, gin.H{"updated": true})
+}
+
 func AdminSetAgentDomainStatus(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	if id <= 0 {
@@ -305,7 +342,11 @@ func AdminSetAgentDomainStatus(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	if err := model.DB.Model(&model.AgentDomain{}).Where("id = ?", id).Update("status", req.Status).Error; err != nil {
+	updates := map[string]any{"status": req.Status}
+	if req.Status != 1 {
+		updates["session_origin_approved"] = false
+	}
+	if err := model.DB.Model(&model.AgentDomain{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}

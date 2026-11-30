@@ -293,7 +293,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
           {/* 成本倍率 */}
           <DropdownMenuItem onClick={() => setCostDialogOpen(true)}>
-            成本倍率
+            {t('Upstream cost pricing')}
             <DropdownMenuShortcut>
               <Percent size={16} />
             </DropdownMenuShortcut>

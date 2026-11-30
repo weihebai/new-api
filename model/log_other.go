@@ -23,6 +23,14 @@ var legacySensitiveLogOtherKeys = []string{
 	"channel_name",
 	"channel_type",
 	"reject_reason",
+	"upstream_input_cost",
+	"upstream_completion_cost",
+	"upstream_cache_read_cost",
+	"upstream_cache_create_cost",
+	"upstream_other_cost",
+	"upstream_cost",
+	"upstream_cost_pricing",
+	"upstream_cost_status",
 }
 
 type logOtherVisibility int

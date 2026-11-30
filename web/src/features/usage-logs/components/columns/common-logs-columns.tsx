@@ -799,12 +799,25 @@ export function useCommonLogsColumns(
                 const log = row.original
                 if (!isDisplayableLogType(log.type)) return null
                 const total = row.getValue('upstream_cost') as number
-                if (!total) return null
+                if (log.upstream_cost_status !== 'recorded') {
+                  return (
+                    <span className='text-muted-foreground text-xs'>
+                      {log.upstream_cost_status === 'missing_pricing' &&
+                        t('Upstream pricing missing')}
+                      {log.upstream_cost_status === 'unsupported' &&
+                        t('Unsupported upstream billing')}
+                      {log.upstream_cost_status === 'error' &&
+                        t('Upstream cost calculation failed')}
+                      {!log.upstream_cost_status && t('No cost snapshot')}
+                    </span>
+                  )
+                }
                 const parts = [
                   `输入 ${formatLogQuota(log.upstream_input_cost || 0)}`,
                   `输出 ${formatLogQuota(log.upstream_completion_cost || 0)}`,
                   `缓存读 ${formatLogQuota(log.upstream_cache_read_cost || 0)}`,
                   `缓存写 ${formatLogQuota(log.upstream_cache_create_cost || 0)}`,
+                  `${t('Per-request pricing')} ${formatLogQuota(log.upstream_other_cost ?? 0)}`,
                 ]
                 return (
                   <span className='tabular-nums' title={parts.join(' · ')}>

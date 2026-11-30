@@ -6,8 +6,12 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func runOriginGuardRequest(t *testing.T, origin, referer string) *httptest.ResponseRecorder {
@@ -107,6 +111,37 @@ func TestSessionCookieOriginGuardDevelopmentCompatibility(t *testing.T) {
 			assert.Empty(t, response.Header().Get("Access-Control-Allow-Origin"))
 		})
 	}
+}
+
+func TestSessionCookieOriginGuardAgentDomains(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	previousDB, previousSecure, previousURLs := model.DB, common.SessionCookieSecure, common.SessionCookieTrustedURLs
+	model.DB, common.SessionCookieSecure, common.SessionCookieTrustedURLs = db, true, nil
+	t.Cleanup(func() {
+		model.DB, common.SessionCookieSecure, common.SessionCookieTrustedURLs = previousDB, previousSecure, previousURLs
+	})
+	require.NoError(t, db.Exec("CREATE TABLE agent_domains (domain TEXT, status INTEGER, session_origin_approved BOOLEAN)").Error)
+	require.NoError(t, db.Exec("INSERT INTO agent_domains VALUES (?, 1, true), (?, 1, false)", "agent.example.com", "pending.example.com").Error)
+
+	for _, tc := range []struct {
+		name, host, origin string
+		allowed            bool
+	}{
+		{"approved behind proxy", "agent.example.com", "https://agent.example.com", true},
+		{"unapproved hostname", "pending.example.com", "https://pending.example.com", false},
+		{"cross-host request", "panel.example.com", "https://agent.example.com", false},
+		{"insecure origin", "agent.example.com", "http://agent.example.com", false},
+		{"unapproved port", "agent.example.com:8443", "https://agent.example.com:8443", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "http://"+tc.host+"/api/user/auth/refresh", nil)
+			assert.Equal(t, tc.allowed, isAllowedSessionOrigin(req, tc.origin))
+		})
+	}
+	require.NoError(t, db.Exec("UPDATE agent_domains SET status = 0 WHERE domain = ?", "agent.example.com").Error)
+	req := httptest.NewRequest(http.MethodPost, "http://agent.example.com/api/user/auth/refresh", nil)
+	assert.False(t, isAllowedSessionOrigin(req, "https://agent.example.com"))
 }
 
 func TestSessionCookieOriginGuardDoesNotTrustForwardedProtoFromClient(t *testing.T) {

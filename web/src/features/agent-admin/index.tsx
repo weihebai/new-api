@@ -29,6 +29,7 @@ type DomainRow = {
   agent_user_id: number
   system_name: string
   status: number
+  session_origin_approved: boolean
   test_quota_budget: number
   test_quota_used: number
 }
@@ -187,6 +188,23 @@ export function AgentAdmin() {
       void load()
     } catch {
       setMsg('操作失败')
+    }
+  }
+
+  const approveDomainSession = async (d: DomainRow) => {
+    if (!window.confirm(`确认已核实 ${d.domain} 的归属，并已为该域名配置 HTTPS？`)) return
+    try {
+      const { data } = await api.post(`/api/user/agent/domains/${d.id}/session-approval`, {
+        domain: d.domain,
+      })
+      if (!data.success) {
+        setMsg(data.message)
+        return
+      }
+      setMsg('已确认分站登录域名')
+      void load()
+    } catch {
+      setMsg('确认域名失败')
     }
   }
 
@@ -364,12 +382,19 @@ export function AgentAdmin() {
                         </TableCell>
                         <TableCell className='px-4 py-3 text-sm'>
                           <Badge variant={d.status === 1 ? 'secondary' : 'outline'}>
-                            {d.status === 1 ? '启用' : '停用'}
+                            {d.status !== 1 && '停用'}
+                            {d.status === 1 &&
+                              (d.session_origin_approved ? '登录已确认' : '登录待确认')}
                           </Badge>
                         </TableCell>
                         <TableCell className='px-4 py-3 text-sm'>
                           <div className='flex gap-2'>
                             <Button size='sm' variant='outline' onClick={() => setBudget(d)}>预算</Button>
+                            {d.status === 1 && !d.session_origin_approved && (
+                              <Button size='sm' variant='outline' onClick={() => approveDomainSession(d)}>
+                                确认登录域名
+                              </Button>
+                            )}
                             <Button size='sm' variant='outline' onClick={() => toggleDomain(d)}>
                               {d.status === 1 ? '停用' : '启用'}
                             </Button>

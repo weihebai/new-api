@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
 )
 
@@ -64,7 +65,7 @@ func isAllowedSessionOrigin(request *http.Request, origin string) bool {
 		requestScheme = "https"
 	}
 	requestOrigin, err := common.NormalizeOrigin(requestScheme + "://" + request.Host)
-	if err == nil && subtle.ConstantTimeCompare([]byte(origin), []byte(requestOrigin)) == 1 {
+	if request.TLS != nil && err == nil && subtle.ConstantTimeCompare([]byte(origin), []byte(requestOrigin)) == 1 {
 		return true
 	}
 	for _, trustedOrigin := range common.SessionCookieTrustedURLs {
@@ -72,5 +73,15 @@ func isAllowedSessionOrigin(request *http.Request, origin string) bool {
 			return true
 		}
 	}
-	return false
+
+	// TLS may terminate at the reverse proxy. Only allow an approved domain
+	// when the browser origin matches this request's public host exactly.
+	httpsOrigin, err := common.NormalizeOrigin("https://" + request.Host)
+	if err != nil || origin != httpsOrigin || model.DB == nil {
+		return false
+	}
+	var domain model.AgentDomain
+	return model.DB.WithContext(request.Context()).Select("domain").
+		Where("domain = ? AND status = ? AND session_origin_approved = ?", strings.TrimPrefix(httpsOrigin, "https://"), 1, true).
+		Take(&domain).Error == nil
 }

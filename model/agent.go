@@ -20,18 +20,19 @@ type AgentLevel struct {
 
 // AgentDomain 代理绑定的专属域名（含品牌与测试额度预算）。
 type AgentDomain struct {
-	Id              int     `json:"id"`
-	Domain          string  `json:"domain" gorm:"type:varchar(255);uniqueIndex"`
-	AgentUserId     int     `json:"agent_user_id" gorm:"index"`
-	SystemName      string  `json:"system_name" gorm:"type:varchar(255)"`
-	Logo            string  `json:"logo" gorm:"type:varchar(1024)"`
-	Footer          string  `json:"footer" gorm:"type:text"`
-	HomeContent     string  `json:"home_content" gorm:"type:text"`
-	TestQuotaBudget int     `json:"test_quota_budget"`
-	TestQuotaUsed   int     `json:"test_quota_used"`
-	Status          int     `json:"status" gorm:"default:1"`
-	CreatedAt       int64   `json:"created_at" gorm:"autoCreateTime"`
-	UpdatedAt       int64   `json:"updated_at" gorm:"autoUpdateTime"`
+	Id                    int    `json:"id"`
+	Domain                string `json:"domain" gorm:"type:varchar(255);uniqueIndex"`
+	AgentUserId           int    `json:"agent_user_id" gorm:"index"`
+	SystemName            string `json:"system_name" gorm:"type:varchar(255)"`
+	Logo                  string `json:"logo" gorm:"type:varchar(1024)"`
+	Footer                string `json:"footer" gorm:"type:text"`
+	HomeContent           string `json:"home_content" gorm:"type:text"`
+	TestQuotaBudget       int    `json:"test_quota_budget"`
+	TestQuotaUsed         int    `json:"test_quota_used"`
+	Status                int    `json:"status" gorm:"default:1"`
+	SessionOriginApproved bool   `json:"session_origin_approved" gorm:"not null;default:false"`
+	CreatedAt             int64  `json:"created_at" gorm:"autoCreateTime"`
+	UpdatedAt             int64  `json:"updated_at" gorm:"autoUpdateTime"`
 }
 
 // TestQuotaGrant 测试额度发放流水。
