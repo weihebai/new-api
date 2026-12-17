@@ -87,10 +87,14 @@ func TestAdaptorMasksDialedHostsInDialFailure(t *testing.T) {
 
 			var apiErr *types.NewAPIError
 			require.ErrorAs(t, err, &apiErr)
-			require.Contains(t, apiErr.Error(), tc.hidden)
 			message := apiErr.ToOpenAIError(common.UpstreamAddresses(c)...).Message
 			assert.Contains(t, message, "dial failed to ws://***:"+upstreamURL.Port()+"/***/***")
 			assert.NotContains(t, message, tc.hidden)
+			sensitiveURL := "http://" + tc.hidden + ":8080/private"
+			sensitiveErr := types.NewError(fmt.Errorf("proxy dial failed to %s", sensitiveURL), types.ErrorCodeDoRequestFailed)
+			maskedMessage := sensitiveErr.ToOpenAIError(sensitiveURL).Message
+			assert.NotContains(t, maskedMessage, tc.hidden)
+			assert.Contains(t, maskedMessage, "***")
 		})
 	}
 }

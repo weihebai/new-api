@@ -26,7 +26,27 @@ import {
 } from '@/components/ui/sidebar'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
+
+export function HeaderVersion() {
+  const { t } = useTranslation()
+  const { status } = useStatus()
+  const isAdmin = useAuthStore(
+    (state) => (state.auth.user?.role ?? 0) >= ROLE.ADMIN
+  )
+  if (!isAdmin) return null
+  const version = status?.version?.trim() || t('Unknown version')
+  return (
+    <span
+      className='text-muted-foreground max-w-24 truncate font-mono text-xs @min-[22rem]/system-brand:max-w-48'
+      title={version}
+    >
+      {version}
+    </span>
+  )
+}
 
 type SystemBrandProps = {
   defaultName?: string

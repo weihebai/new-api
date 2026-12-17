@@ -1,17 +1,18 @@
 package controller
 
 import (
+	"math"
 	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 )
 
-func startOfTodayUnix() int64 {
-	now := time.Now()
+func startOfDayUnix(now time.Time) int64 {
 	y, m, d := now.Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, now.Location()).Unix()
 }
@@ -44,18 +45,21 @@ func SubmitRebateWithdraw(c *gin.Context) {
 		common.ApiErrorT(c, "Amount is below the minimum withdrawal")
 		return
 	}
-	var todayCount int64
-	if err := model.DB.Model(&model.RebateWithdrawRequest{}).
-		Where("user_id = ? AND created_at >= ?", userId, startOfTodayUnix()).
-		Count(&todayCount).Error; err != nil {
+	feePercent := common.AffWithdrawFeePercent
+	if req.AmountQuota > common.MaxWalletQuota || math.IsNaN(feePercent) || feePercent < 0 || feePercent > 100 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	// Round the net payout once, then assign the remainder to the fee.
+	payout, err := common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(int64(req.AmountQuota)).
+		Mul(decimal.NewFromInt(100).Sub(decimal.NewFromFloat(feePercent))).Shift(-2))
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	if todayCount > 0 {
-		common.ApiErrorT(c, "Only one withdrawal is allowed per day")
-		return
-	}
+	fee := req.AmountQuota - payout
 	err = model.DB.Transaction(func(tx *gorm.DB) error {
+		// Serialize submissions on the user's balance before the first snapshot read.
 		res := tx.Model(&model.User{}).
 			Where("id = ? AND aff_quota >= ?", userId, req.AmountQuota).
 			Update("aff_quota", gorm.Expr("aff_quota - ?", req.AmountQuota))
@@ -63,32 +67,35 @@ func SubmitRebateWithdraw(c *gin.Context) {
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return errInsufficientRebate
+			return common.NewMessage("Insufficient rebate balance")
+		}
+		now := time.Now()
+		var todayCount int64
+		if err := tx.Model(&model.RebateWithdrawRequest{}).
+			Where("user_id = ? AND created_at >= ?", userId, startOfDayUnix(now)).Count(&todayCount).Error; err != nil {
+			return err
+		}
+		if todayCount != 0 {
+			return common.NewMessage("Only one withdrawal is allowed per day")
 		}
 		req2 := model.RebateWithdrawRequest{
 			UserId:      userId,
 			AmountQuota: req.AmountQuota,
+			CreatedAt:   now.Unix(),
+			FeePercent:  &feePercent,
+			FeeQuota:    &fee,
+			PayoutQuota: &payout,
 			QrImage:     req.QrImage,
 			Status:      "pending",
 		}
 		return tx.Create(&req2).Error
 	})
 	if err != nil {
-		if err == errInsufficientRebate {
-			common.ApiErrorT(c, "Insufficient rebate balance")
-			return
-		}
 		common.ApiError(c, err)
 		return
 	}
 	agentOk(c, gin.H{"submitted": true})
 }
-
-var errInsufficientRebate = errStr("insufficient rebate")
-
-type errStr string
-
-func (e errStr) Error() string { return string(e) }
 
 // GetMyRebateWithdraws 代理查看自己的提现记录。
 func GetMyRebateWithdraws(c *gin.Context) {
@@ -99,18 +106,18 @@ func GetMyRebateWithdraws(c *gin.Context) {
 		return
 	}
 	agentOk(c, gin.H{
-		"items":           rows,
-		"min_quota":       common.AffWithdrawMinQuota,
-		"fee_percent":     common.AffWithdrawFeePercent,
+		"items":              rows,
+		"min_quota":          common.AffWithdrawMinQuota,
+		"fee_percent":        common.AffWithdrawFeePercent,
 		"can_withdraw_today": canWithdrawToday(userId),
 	})
 }
 
 func canWithdrawToday(userId int) bool {
 	var cnt int64
-	model.DB.Model(&model.RebateWithdrawRequest{}).
-		Where("user_id = ? AND created_at >= ?", userId, startOfTodayUnix()).Count(&cnt)
-	return cnt == 0
+	err := model.DB.Model(&model.RebateWithdrawRequest{}).
+		Where("user_id = ? AND created_at >= ?", userId, startOfDayUnix(time.Now())).Count(&cnt).Error
+	return err == nil && cnt == 0
 }
 
 // AdminListRebateWithdraws 管理员查看全部提现申请。
@@ -162,20 +169,34 @@ func AdminRejectRebateWithdraw(c *gin.Context) {
 	}
 	_ = common.DecodeJson(c.Request.Body, &req)
 	err := model.DB.Transaction(func(tx *gorm.DB) error {
-		var row model.RebateWithdrawRequest
-		if err := tx.Where("id = ? AND status = ?", id, "pending").First(&row).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&model.RebateWithdrawRequest{}).Where("id = ?", row.Id).
+		res := tx.Model(&model.RebateWithdrawRequest{}).Where("id = ? AND status = ?", id, "pending").
 			Updates(map[string]any{
 				"status":       "rejected",
 				"admin_remark": req.AdminRemark,
 				"handled_at":   time.Now().Unix(),
-			}).Error; err != nil {
+			})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return common.NewMessage("Request not found or already handled")
+		}
+		var row model.RebateWithdrawRequest
+		if err := tx.Select("user_id", "amount_quota").Where("id = ?", id).First(&row).Error; err != nil {
 			return err
 		}
-		return tx.Model(&model.User{}).Where("id = ?", row.UserId).
-			Update("aff_quota", gorm.Expr("aff_quota + ?", row.AmountQuota)).Error
+		if row.AmountQuota <= 0 || row.AmountQuota > common.MaxWalletQuota {
+			return common.NewMessage("Invalid parameters")
+		}
+		res = tx.Model(&model.User{}).Where("id = ? AND aff_quota <= ?", row.UserId, common.MaxWalletQuota-row.AmountQuota).
+			Update("aff_quota", gorm.Expr("aff_quota + ?", row.AmountQuota))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return common.NewMessage("Invalid parameters")
+		}
+		return nil
 	})
 	if err != nil {
 		common.ApiError(c, err)

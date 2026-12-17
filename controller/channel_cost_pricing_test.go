@@ -1,11 +1,72 @@
 package controller
 
 import (
-	"github.com/QuantumNous/new-api/common"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestChannelProfitsRecordedCosts(t *testing.T) {
+	setupChannelCreateTest(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.ChannelCostRatio{}))
+	channel := model.Channel{Name: "snapshot-test"}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	t.Cleanup(func() { require.NoError(t, model.DB.Delete(&channel).Error) })
+	logs := []model.Log{
+		{Quota: 100, UpstreamCost: 0, UpstreamCostStatus: "recorded"},
+		{Quota: 300, UpstreamCost: 500, UpstreamCostStatus: "recorded"},
+		{Quota: 200, UpstreamCostStatus: "missing_pricing"},
+		{Quota: 900, UpstreamCostStatus: "unsupported"},
+		{Quota: 300, Group: "legacy"},
+		{Quota: 0, Group: "free", UpstreamCostStatus: "recorded", UpstreamCost: 50},
+		{Quota: 600, Type: model.LogTypeTopup},
+	}
+	for i := range logs {
+		logs[i].ChannelId = channel.Id
+		logs[i].ModelName = "snapshot-model"
+		if logs[i].Type == 0 {
+			logs[i].Type = model.LogTypeConsume
+		}
+	}
+	require.NoError(t, model.LOG_DB.Create(&logs).Error)
+	t.Cleanup(func() { require.NoError(t, model.LOG_DB.Delete(&logs).Error) })
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest("GET", "/api/channel-cost/profits?basis=recorded", nil)
+	GetChannelProfits(c)
+	var result struct {
+		Success bool `json:"success"`
+		Data    struct {
+			Items []map[string]any `json:"items"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(w.Body.Bytes(), &result))
+	require.True(t, result.Success, w.Body.String())
+	groups := map[string]map[string]any{}
+	for _, row := range result.Data.Items {
+		if row["channel_id"] == float64(channel.Id) {
+			groups[row["group"].(string)] = row
+		}
+	}
+	require.Len(t, groups, 3)
+	row := groups[""]
+	assert.Equal(t, "snapshot-test", row["channel_name"])
+	assert.Equal(t, 2.0, row["recorded_requests"])
+	assert.Equal(t, 2.0, row["excluded_requests"])
+	assert.Equal(t, 400.0, row["revenue"])
+	assert.Equal(t, 500.0, row["cost"])
+	assert.Equal(t, -100.0, row["profit"])
+	assert.Equal(t, -25.0, row["margin_pct"])
+	assert.Equal(t, 1.0, groups["legacy"]["excluded_requests"])
+	assert.Nil(t, groups["legacy"]["margin_pct"])
+	assert.Equal(t, -50.0, groups["free"]["profit"])
+	assert.Nil(t, groups["free"]["margin_pct"])
+}
 
 func TestUpstreamCostPricingSub2APICatalog(t *testing.T) {
 	body := []byte(`{"code":0,"data":{"groups":[{"id":3,"name":"vip","rate_multiplier":0.06,"models":[{"name":"m","long_context_basis":"whole_request","pricing":{"billing_mode":"token","input_price":0.000002,"output_price":0.00001,"intervals":[{"min_tokens":0,"max_tokens":100,"input_price":0.000002,"output_price":0.00001,"cache_read_price":0.0000002},{"min_tokens":100,"max_tokens":null,"input_price":0.000004,"output_price":0.00002,"cache_read_price":0.0000004}]}},{"name":"request","pricing":{"billing_mode":"per_request","per_request_price":0.1}}]}]}}`)

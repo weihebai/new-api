@@ -17,10 +17,17 @@ import (
 	"github.com/QuantumNous/new-api/setting/system_setting"
 )
 
+type channelBalanceNotice struct {
+	threshold float64
+	inFlight  bool
+	complete  bool
+	delivered map[int]bool
+}
+
 var channelBalanceNotices = struct {
 	sync.Mutex
-	low map[int]float64
-}{low: make(map[int]float64)}
+	low map[int]*channelBalanceNotice
+}{low: make(map[int]*channelBalanceNotice)}
 
 func NotifyLowChannelBalance(channel *model.Channel, balance float64) {
 	settings := channel.GetOtherSettings()
@@ -34,16 +41,36 @@ func NotifyLowChannelBalance(channel *model.Channel, balance float64) {
 		channelBalanceNotices.Unlock()
 		return
 	}
-	if threshold, sent := channelBalanceNotices.low[channel.Id]; sent && threshold == settings.BalanceNotifyThreshold {
+	notice := channelBalanceNotices.low[channel.Id]
+	if notice == nil || notice.threshold != settings.BalanceNotifyThreshold {
+		notice = &channelBalanceNotice{threshold: settings.BalanceNotifyThreshold, delivered: make(map[int]bool)}
+		channelBalanceNotices.low[channel.Id] = notice
+	}
+	if notice.inFlight || notice.complete {
 		channelBalanceNotices.Unlock()
 		return
 	}
-	channelBalanceNotices.low[channel.Id] = settings.BalanceNotifyThreshold
+	// Only the active sender owns delivered. Recovery or a threshold change starts a new notice.
+	notice.inFlight = true
 	channelBalanceNotices.Unlock()
-	NotifyChannelWatchers(fmt.Sprintf("channel_balance_low_%d", channel.Id), func(lang string) (string, string) {
+	_, complete := notifyAdmins(fmt.Sprintf("channel_balance_low_%d", channel.Id), receivesChannelNotices, notice.delivered, func(lang string) (string, string) {
 		params := map[string]any{"Name": html.EscapeString(channel.Name), "Id": channel.Id, "Balance": balance, "Threshold": settings.BalanceNotifyThreshold}
 		return i18n.Translate(lang, i18n.MsgChannelBalanceLowSubject), i18n.Translate(lang, i18n.MsgChannelBalanceLowContent, params)
 	})
+	channelBalanceNotices.Lock()
+	notice.inFlight = false
+	notice.complete = complete
+	if complete {
+		notice.delivered = nil
+	}
+	channelBalanceNotices.Unlock()
+}
+
+func receivesChannelNotices(role int, setting dto.UserSetting) bool {
+	if setting.ChannelNotifyEnabled != nil {
+		return *setting.ChannelNotifyEnabled
+	}
+	return role == common.RoleRootUser
 }
 
 // NotifyChannelWatchers sends a channel notice (a channel disabled or enabled
@@ -52,50 +79,49 @@ func NotifyLowChannelBalance(channel *model.Channel, balance float64) {
 // and other administrators do not. render builds the subject and content in
 // the recipient's saved language; an empty language means DEFAULT_LANGUAGE.
 func NotifyChannelWatchers(notifyType string, render func(lang string) (subject string, content string)) {
-	notifyAdmins(notifyType, func(role int, setting dto.UserSetting) bool {
-		if setting.ChannelNotifyEnabled != nil {
-			return *setting.ChannelNotifyEnabled
-		}
-		return role == common.RoleRootUser
-	}, render)
+	notifyAdmins(notifyType, receivesChannelNotices, nil, render)
 }
 
 // NotifyUpstreamModelUpdateWatchers sends the upstream model update notice to
 // every administrator who enabled it. render builds the subject and content in
 // the recipient's saved language; an empty language means DEFAULT_LANGUAGE.
 func NotifyUpstreamModelUpdateWatchers(render func(lang string) (subject string, content string)) {
-	sentCount := notifyAdmins(dto.NotifyTypeChannelUpdate, func(_ int, setting dto.UserSetting) bool {
+	sentCount, _ := notifyAdmins(dto.NotifyTypeChannelUpdate, func(_ int, setting dto.UserSetting) bool {
 		return setting.UpstreamModelUpdateNotifyEnabled
-	}, render)
+	}, nil, render)
 	common.SysLog(common.LogText("upstream model update notifications sent: %d", sentCount))
 }
 
-// notifyAdmins sends a notice to each enabled administrator for whom receives
-// returns true, and returns how many notices it sent.
-func notifyAdmins(notifyType string, receives func(role int, setting dto.UserSetting) bool, render func(lang string) (subject string, content string)) int {
+// notifyAdmins optionally tracks successful deliveries across retries.
+func notifyAdmins(notifyType string, receives func(role int, setting dto.UserSetting) bool, delivered map[int]bool, render func(lang string) (subject string, content string)) (int, bool) {
 	var users []model.User
 	if err := model.DB.
 		Select("id", "email", "role", "status", "setting").
 		Where("status = ? AND role >= ?", common.UserStatusEnabled, common.RoleAdminUser).
 		Find(&users).Error; err != nil {
 		common.SysLog(common.LogText("failed to query administrators to notify: %s", err.Error()))
-		return 0
+		return 0, false
 	}
 
 	sentCount := 0
+	complete := true
 	for _, user := range users {
 		userSetting := user.GetSetting()
-		if !receives(user.Role, userSetting) {
+		if delivered[user.Id] || !receives(user.Role, userSetting) {
 			continue
 		}
 		subject, content := render(userSetting.Language)
 		if err := NotifyUser(user.Id, user.Email, userSetting, dto.NewNotify(notifyType, subject, content, nil)); err != nil {
+			complete = false
 			common.SysLog(common.LogText("failed to send notice %s to user %d: %s", notifyType, user.Id, err.Error()))
 			continue
 		}
+		if delivered != nil {
+			delivered[user.Id] = true
+		}
 		sentCount++
 	}
-	return sentCount
+	return sentCount, complete && (sentCount > 0 || len(delivered) > 0)
 }
 
 func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data dto.Notify) error {

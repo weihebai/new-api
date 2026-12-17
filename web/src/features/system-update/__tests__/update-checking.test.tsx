@@ -36,6 +36,7 @@ import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { HeaderVersion } from '@/components/layout/components/system-brand'
 import { UpdateCheckerSection } from '@/features/system-settings/maintenance/update-checker-section'
 import { api } from '@/lib/api'
 import { createAppQueryClient } from '@/lib/query-client'
@@ -146,15 +147,31 @@ describe('administrator update entry', () => {
     }
   )
 
-  test('shares results with maintenance, opens release details by keyboard and returns focus on Escape', async () => {
+  test.each([ROLE.ADMIN, ROLE.SUPER_ADMIN])(
+    'shows the installed version without release requests or update controls for role %s',
+    (role) => {
+      useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role })
+      render(
+        <>
+          <HeaderVersion />
+          <UpdateCheckerSection startTime={1_700_000_000} />
+        </>,
+        { wrapper: Wrapper }
+      )
+      expect(screen.getAllByText('v1.0.0-rc.35')).toHaveLength(2)
+      expect(screen.getByText('Uptime since')).toBeInTheDocument()
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    }
+  )
+
+  test('shares results across update controls and opens release details by keyboard', async () => {
     const user = userEvent.setup()
     render(
       <>
         <SystemUpdateAction presentation='version' />
-        <UpdateCheckerSection
-          currentVersion='v1.0.0-rc.35'
-          startTime={1_700_000_000}
-        />
+        <SystemUpdateAction compact={false} />
       </>,
       { wrapper: Wrapper }
     )

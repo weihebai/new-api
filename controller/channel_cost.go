@@ -100,6 +100,31 @@ type channelProfitRow struct {
 
 // GetChannelProfits 按「渠道 × 分组 × 模型」计算售价倍率、成本倍率与毛利率。
 func GetChannelProfits(c *gin.Context) {
+	if c.Query("basis") == "recorded" {
+		threshold := common.ChannelProfitThreshold
+		rows, err := model.RecordedChannelProfits(c.Request.Context(), threshold)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		channels := make([]struct {
+			Id   int    `json:"id"`
+			Name string `json:"name"`
+		}, 0)
+		if err := model.DB.WithContext(c.Request.Context()).Model(&model.Channel{}).Select("id", "name").Order("id").Scan(&channels).Error; err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		names := make(map[int]string, len(channels))
+		for _, channel := range channels {
+			names[channel.Id] = channel.Name
+		}
+		for i := range rows {
+			rows[i].ChannelName = names[rows[i].ChannelId]
+		}
+		agentOk(c, gin.H{"items": rows, "channels": channels, "threshold": threshold})
+		return
+	}
 	var channels []model.Channel
 	if err := model.DB.Select("id", "name", "group", "models").Find(&channels).Error; err != nil {
 		common.ApiError(c, err)

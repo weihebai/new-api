@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { api } from '@/lib/api'
+import { formatNumber } from '@/lib/format'
 
 type Level = {
   id: number
@@ -59,19 +61,27 @@ type WithdrawRow = {
   id: number
   user_id: number
   amount_quota: number
+  fee_percent: number | null
+  fee_quota: number | null
+  payout_quota: number | null
   qr_image: string
-  status: string
+  status: 'pending' | 'paid' | 'rejected'
   admin_remark: string
   payout_proof: string
   created_at: number
 }
 
 export function AgentAdmin() {
+  const { t } = useTranslation()
+  const withdrawalStatuses = {
+    pending: { variant: 'destructive', label: t('Pending payout') },
+    paid: { variant: 'secondary', label: t('Paid') },
+    rejected: { variant: 'outline', label: t('Rejected') },
+  } as const
   const [levels, setLevels] = useState<Level[]>([])
   const [domains, setDomains] = useState<DomainRow[]>([])
   const [agents, setAgents] = useState<AgentRow[]>([])
   const [withdraws, setWithdraws] = useState<WithdrawRow[]>([])
-  const [feePercent, setFeePercent] = useState(0)
   const [name, setName] = useState('')
   const [rate, setRate] = useState('20')
   const [rate2, setRate2] = useState('5')
@@ -96,7 +106,6 @@ export function AgentAdmin() {
       setDomains((d.data?.data as DomainRow[]) || [])
       setAgents((a.data?.data as AgentRow[]) || [])
       setWithdraws((w.data?.data?.items as WithdrawRow[]) || [])
-      setFeePercent(Number(w.data?.data?.fee_percent || 0))
     } catch {
       setMsg('加载失败')
     }
@@ -184,7 +193,8 @@ export function AgentAdmin() {
     const budget = Number(raw)
     if (!Number.isFinite(budget) || budget < 0) return
     try {
-      await api.post(`/api/user/agent/domains/${d.id}/budget`, { budget })
+      const { data } = await api.post(`/api/user/agent/domains/${d.id}/budget`, { budget })
+      if (!data.success) setMsg(data.message)
       void load()
     } catch {
       setMsg('操作失败')
@@ -220,9 +230,11 @@ export function AgentAdmin() {
   }
 
   const payWithdraw = async (w: WithdrawRow) => {
-    const proof = window.prompt('打款凭证（可留空）', '') ?? ''
+    const proof = window.prompt('打款凭证（可留空）', '')
+    if (proof === null) return
     try {
-      await api.post(`/api/user/agent/withdraws/${w.id}/pay`, { payout_proof: proof })
+      const { data } = await api.post(`/api/user/agent/withdraws/${w.id}/pay`, { payout_proof: proof })
+      if (!data.success) setMsg(data.message)
       void load()
     } catch {
       setMsg('操作失败')
@@ -230,9 +242,11 @@ export function AgentAdmin() {
   }
 
   const rejectWithdraw = async (w: WithdrawRow) => {
-    const remark = window.prompt('驳回原因', '') ?? ''
+    const remark = window.prompt('驳回原因', '')
+    if (remark === null) return
     try {
-      await api.post(`/api/user/agent/withdraws/${w.id}/reject`, { admin_remark: remark })
+      const { data } = await api.post(`/api/user/agent/withdraws/${w.id}/reject`, { admin_remark: remark })
+      if (!data.success) setMsg(data.message)
       void load()
     } catch {
       setMsg('操作失败')
@@ -417,12 +431,7 @@ export function AgentAdmin() {
 
           <Card>
             <CardContent className='space-y-3 p-4'>
-              <div className='flex items-center justify-between'>
-                <div className='text-sm font-semibold'>提现审核</div>
-                <div className='text-muted-foreground text-xs'>
-                  {feePercent ? `手续费 ${feePercent}%` : '无手续费'}
-                </div>
-              </div>
+              <div className='text-sm font-semibold'>提现审核</div>
               <div className='rounded-md border'>
                 <Table>
                   <TableHeader>
@@ -430,6 +439,7 @@ export function AgentAdmin() {
                       <TableHead className='h-9 px-4 text-xs'>申请时间</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>用户ID</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>提现额度</TableHead>
+                      <TableHead className='h-9 px-4 text-xs'>{t('Fee')}</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>应打款</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>收款码</TableHead>
                       <TableHead className='h-9 px-4 text-xs'>状态</TableHead>
@@ -444,9 +454,14 @@ export function AgentAdmin() {
                           {new Date(w.created_at * 1000).toLocaleString()}
                         </TableCell>
                         <TableCell className='px-4 py-3 text-sm tabular-nums'>{w.user_id}</TableCell>
-                        <TableCell className='px-4 py-3 text-sm tabular-nums'>{w.amount_quota}</TableCell>
+                        <TableCell className='px-4 py-3 text-sm tabular-nums'>{formatNumber(w.amount_quota)}</TableCell>
                         <TableCell className='px-4 py-3 text-sm tabular-nums'>
-                          {Math.round(w.amount_quota * (1 - feePercent / 100))}
+                          {w.fee_percent != null && w.fee_quota != null
+                            ? `${formatNumber(w.fee_quota)} (${w.fee_percent}%)`
+                            : '-'}
+                        </TableCell>
+                        <TableCell className='px-4 py-3 text-sm tabular-nums'>
+                          {formatNumber(w.payout_quota)}
                         </TableCell>
                         <TableCell className='px-4 py-3 text-sm'>
                           {w.qr_image ? (
@@ -458,12 +473,8 @@ export function AgentAdmin() {
                           )}
                         </TableCell>
                         <TableCell className='px-4 py-3 text-sm'>
-                          <Badge
-                            variant={
-                              w.status === 'paid' ? 'secondary' : w.status === 'rejected' ? 'outline' : 'destructive'
-                            }
-                          >
-                            {w.status === 'pending' ? '待打款' : w.status === 'paid' ? '已打款' : '已驳回'}
+                          <Badge variant={withdrawalStatuses[w.status].variant}>
+                            {withdrawalStatuses[w.status].label}
                           </Badge>
                         </TableCell>
                         <TableCell className='px-4 py-3 text-sm'>{w.admin_remark || '-'}</TableCell>
@@ -481,7 +492,7 @@ export function AgentAdmin() {
                     ))}
                     {withdraws.length === 0 ? (
                       <TableRow>
-                        <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={8}>
+                        <TableCell className='text-muted-foreground px-4 py-6 text-center text-sm' colSpan={9}>
                           暂无提现申请
                         </TableCell>
                       </TableRow>

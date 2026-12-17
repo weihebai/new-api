@@ -34,6 +34,9 @@ import { Route as PricingIndexRouteImport } from './routes/pricing/index'
 import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
+import { Route as AuthenticatedAgentAdminIndexRouteImport } from './routes/_authenticated/agent-admin/index'
+import { Route as AuthenticatedAgentCenterIndexRouteImport } from './routes/_authenticated/agent-center/index'
+import { Route as AuthenticatedChannelProfitIndexRouteImport } from './routes/_authenticated/channel-profit/index'
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authenticated/chat/$chatId'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
@@ -197,6 +200,24 @@ const authUserResetRoute = authUserResetRouteImport.update({
   path: '/user/reset',
   getParentRoute: () => authRouteRoute,
 } as any)
+const AuthenticatedAgentAdminIndexRoute =
+  AuthenticatedAgentAdminIndexRouteImport.update({
+    id: '/agent-admin/',
+    path: '/agent-admin/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAgentCenterIndexRoute =
+  AuthenticatedAgentCenterIndexRouteImport.update({
+    id: '/agent-center/',
+    path: '/agent-center/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedChannelProfitIndexRoute =
+  AuthenticatedChannelProfitIndexRouteImport.update({
+    id: '/channel-profit/',
+    path: '/channel-profit/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedChannelsIndexRoute =
   AuthenticatedChannelsIndexRouteImport.update({
     id: '/channels/',
@@ -452,6 +473,9 @@ export interface FileRoutesByFullPath {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/agent-admin/': typeof AuthenticatedAgentAdminIndexRoute
+  '/agent-center/': typeof AuthenticatedAgentCenterIndexRoute
+  '/channel-profit/': typeof AuthenticatedChannelProfitIndexRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/keys/': typeof AuthenticatedKeysIndexRoute
@@ -514,6 +538,9 @@ export interface FileRoutesByTo {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/agent-admin': typeof AuthenticatedAgentAdminIndexRoute
+  '/agent-center': typeof AuthenticatedAgentCenterIndexRoute
+  '/channel-profit': typeof AuthenticatedChannelProfitIndexRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/keys': typeof AuthenticatedKeysIndexRoute
@@ -580,6 +607,9 @@ export interface FileRoutesById {
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/_authenticated/agent-admin/': typeof AuthenticatedAgentAdminIndexRoute
+  '/_authenticated/agent-center/': typeof AuthenticatedAgentCenterIndexRoute
+  '/_authenticated/channel-profit/': typeof AuthenticatedChannelProfitIndexRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
@@ -645,6 +675,9 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/agent-admin/'
+    | '/agent-center/'
+    | '/channel-profit/'
     | '/channels/'
     | '/dashboard/'
     | '/keys/'
@@ -707,6 +740,9 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/usage-logs/$section'
     | '/usage-logs/audit'
+    | '/agent-admin'
+    | '/agent-center'
+    | '/channel-profit'
     | '/channels'
     | '/dashboard'
     | '/keys'
@@ -772,6 +808,9 @@ export interface FileRouteTypes {
     | '/_authenticated/models/$section'
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/usage-logs/audit'
+    | '/_authenticated/agent-admin/'
+    | '/_authenticated/agent-center/'
+    | '/_authenticated/channel-profit/'
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/keys/'
@@ -1001,6 +1040,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/user/reset'
       preLoaderRoute: typeof authUserResetRouteImport
       parentRoute: typeof authRouteRoute
+    }
+    '/_authenticated/agent-admin/': {
+      id: '/_authenticated/agent-admin/'
+      path: '/agent-admin'
+      fullPath: '/agent-admin/'
+      preLoaderRoute: typeof AuthenticatedAgentAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agent-center/': {
+      id: '/_authenticated/agent-center/'
+      path: '/agent-center'
+      fullPath: '/agent-center/'
+      preLoaderRoute: typeof AuthenticatedAgentCenterIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/channel-profit/': {
+      id: '/_authenticated/channel-profit/'
+      path: '/channel-profit'
+      fullPath: '/channel-profit/'
+      preLoaderRoute: typeof AuthenticatedChannelProfitIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/channels/': {
       id: '/_authenticated/channels/'
@@ -1369,6 +1429,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedModelsSectionRoute: typeof AuthenticatedModelsSectionRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
   AuthenticatedUsageLogsAuditRoute: typeof AuthenticatedUsageLogsAuditRoute
+  AuthenticatedAgentAdminIndexRoute: typeof AuthenticatedAgentAdminIndexRoute
+  AuthenticatedAgentCenterIndexRoute: typeof AuthenticatedAgentCenterIndexRoute
+  AuthenticatedChannelProfitIndexRoute: typeof AuthenticatedChannelProfitIndexRoute
   AuthenticatedChannelsIndexRoute: typeof AuthenticatedChannelsIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedKeysIndexRoute: typeof AuthenticatedKeysIndexRoute
@@ -1395,6 +1458,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedModelsSectionRoute: AuthenticatedModelsSectionRoute,
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
   AuthenticatedUsageLogsAuditRoute: AuthenticatedUsageLogsAuditRoute,
+  AuthenticatedAgentAdminIndexRoute: AuthenticatedAgentAdminIndexRoute,
+  AuthenticatedAgentCenterIndexRoute: AuthenticatedAgentCenterIndexRoute,
+  AuthenticatedChannelProfitIndexRoute: AuthenticatedChannelProfitIndexRoute,
   AuthenticatedChannelsIndexRoute: AuthenticatedChannelsIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   AuthenticatedKeysIndexRoute: AuthenticatedKeysIndexRoute,

@@ -17,7 +17,7 @@ const (
 )
 
 // ManualTopUp 管理员线下收款后手工入账：创建充值单、加额度并走与在线充值一致的返利结算。
-func ManualTopUp(userId int, amount float64, operatorId int, remark string, callerIp string) (*TopUp, int, error) {
+func ManualTopUp(userId int, amount float64, operatorId int, _ string, callerIp string) (*TopUp, int, error) {
 	if userId <= 0 || amount <= 0 || math.IsNaN(amount) || math.IsInf(amount, 0) {
 		return nil, 0, ErrInvalidTopUpQuota
 	}
@@ -39,19 +39,18 @@ func ManualTopUp(userId int, amount float64, operatorId int, remark string, call
 		CompleteTime:    now,
 		Status:          common.TopUpStatusSuccess,
 	}
+	var cacheCredit int
 	err = DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(topUp).Error; err != nil {
 			return err
 		}
-		return creditTopUpQuotaWithRebate(tx, topUp, quota, map[string]any{
-			"manual_operator_id": operatorId,
-			"manual_remark":      remark,
-		})
+		cacheCredit, err = creditTopUpQuotaWithRebate(tx, topUp, quota, nil)
+		return err
 	})
 	if err != nil {
 		return nil, 0, err
 	}
-	syncCreditUserQuotaCache(userId, quota, common.LogText("manual topup by admin %d", operatorId))
+	syncCreditUserQuotaCache(userId, cacheCredit, common.LogText("manual topup by admin %d", operatorId))
 	RecordTopupLog(userId,
 		common.NewMessage("Manual top-up succeeded, amount added: {{quota}}, amount paid: {{amount}}", map[string]any{
 			"quota":  logger.FormatQuota(quota),

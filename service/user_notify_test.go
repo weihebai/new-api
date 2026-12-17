@@ -127,11 +127,22 @@ func TestChannelNoticesFollowEachAdministratorsSwitch(t *testing.T) {
 
 	var mutex sync.Mutex
 	received := map[string][]string{}
+	firstFailure := make(chan struct{})
+	resume := make(chan struct{})
+	var failedOnce bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload WebhookPayload
 		if err := common.DecodeJson(r.Body, &payload); err == nil {
 			mutex.Lock()
 			recipient := strings.TrimPrefix(r.URL.Path, "/")
+			if recipient == "admin-turned-on" && strings.HasPrefix(payload.Type, "channel_balance_low_") && !failedOnce {
+				failedOnce = true
+				mutex.Unlock()
+				close(firstFailure)
+				<-resume
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			received[recipient] = append(received[recipient], payload.Type+" "+payload.Title)
 			mutex.Unlock()
 		}
@@ -174,8 +185,24 @@ func TestChannelNoticesFollowEachAdministratorsSwitch(t *testing.T) {
 		return i18n.Translate(lang, i18n.MsgChannelTestCompletedSubject), i18n.Translate(lang, i18n.MsgChannelTestCompletedContent)
 	})
 	channel.SetOtherSettings(dto.ChannelOtherSettings{BalanceNotifyEnabled: true, BalanceNotifyThreshold: 5})
-	NotifyLowChannelBalance(channel, 4)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		NotifyLowChannelBalance(channel, 4)
+	}()
+	select {
+	case <-firstFailure:
+		NotifyLowChannelBalance(channel, 3)
+		close(resume)
+		<-done
+	case <-done:
+		t.Fatal("first low balance check did not reach the webhook")
+	}
+	mutex.Lock()
+	assert.Len(t, received["admin-turned-on"], 3, "concurrent checks must not send while delivery is pending")
+	mutex.Unlock()
 	NotifyLowChannelBalance(channel, 3)
+	NotifyLowChannelBalance(channel, 2)
 	NotifyLowChannelBalance(channel, 5)
 	NotifyLowChannelBalance(channel, 2)
 	channel.SetOtherSettings(dto.ChannelOtherSettings{BalanceNotifyEnabled: false, BalanceNotifyThreshold: 5})

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/QuantumNous/new-api/common"
 	"gorm.io/gorm"
 )
 
@@ -48,15 +49,54 @@ type TestQuotaGrant struct {
 
 // RebateWithdrawRequest 返利提现申请。
 type RebateWithdrawRequest struct {
-	Id          int    `json:"id"`
-	UserId      int    `json:"user_id" gorm:"index"`
-	AmountQuota int    `json:"amount_quota"`
-	QrImage     string `json:"qr_image" gorm:"type:text"`
-	Status      string `json:"status" gorm:"type:varchar(20);default:'pending'"`
-	AdminRemark string `json:"admin_remark" gorm:"type:varchar(255)"`
-	PayoutProof string `json:"payout_proof" gorm:"type:text"`
-	CreatedAt   int64  `json:"created_at" gorm:"autoCreateTime"`
-	HandledAt   int64  `json:"handled_at"`
+	Id          int      `json:"id"`
+	UserId      int      `json:"user_id" gorm:"index"`
+	AmountQuota int      `json:"amount_quota"`
+	FeePercent  *float64 `json:"fee_percent"`
+	FeeQuota    *int     `json:"fee_quota"`
+	PayoutQuota *int     `json:"payout_quota"`
+	QrImage     string   `json:"qr_image" gorm:"type:text"`
+	Status      string   `json:"status" gorm:"type:varchar(20);default:'pending'"`
+	AdminRemark string   `json:"admin_remark" gorm:"type:varchar(255)"`
+	PayoutProof string   `json:"payout_proof" gorm:"type:text"`
+	CreatedAt   int64    `json:"created_at" gorm:"autoCreateTime"`
+	HandledAt   int64    `json:"handled_at"`
+}
+
+func GrantAgentTestQuota(grant *TestQuotaGrant) (int, error) {
+	if grant.Quota <= 0 || grant.Quota > common.MaxWalletQuota || grant.AgentUserId == grant.TargetUserId {
+		return 0, common.NewMessage("Invalid parameters")
+	}
+	var domain AgentDomain
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&AgentDomain{}).
+			Where("id = ? AND agent_user_id = ? AND status = 1", grant.AgentDomainId, grant.AgentUserId).
+			Where("test_quota_budget - test_quota_used >= ?", grant.Quota).
+			Update("test_quota_used", gorm.Expr("test_quota_used + ?", grant.Quota))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return common.NewMessage("Insufficient test quota budget")
+		}
+		if err := tx.Select("test_quota_budget", "test_quota_used").First(&domain, grant.AgentDomainId).Error; err != nil {
+			return err
+		}
+		res = tx.Model(&User{}).Where("id = ? AND inviter_id = ? AND quota <= ?", grant.TargetUserId, grant.AgentUserId, common.MaxWalletQuota-grant.Quota).
+			Update("quota", gorm.Expr("quota + ?", grant.Quota))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return common.NewMessage("Invalid parameters")
+		}
+		return tx.Create(grant).Error
+	})
+	if err != nil {
+		return 0, err
+	}
+	syncCreditUserQuotaCache(grant.TargetUserId, grant.Quota, "agent test quota")
+	return domain.TestQuotaBudget - domain.TestQuotaUsed, nil
 }
 
 func normalizeDomainHost(host string) string {
