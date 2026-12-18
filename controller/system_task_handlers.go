@@ -17,7 +17,14 @@ import (
 // instances and each run is recorded as one task row. Call this before
 // service.StartSystemTaskRunner.
 func RegisterScheduledSystemTasks() {
+	cfg := service.PrivateMCPConfig()
 	service.RegisterSystemTaskHandler(channelTestHandler{})
+	if cfg.Interval > 0 {
+		service.RegisterSystemTaskHandler(mcpInspectionHandler{cfg: cfg})
+	}
+	if cfg.Daily {
+		service.RegisterSystemTaskHandler(mcpDailyHandler{cfg: cfg})
+	}
 	service.RegisterSystemTaskHandler(modelUpdateHandler{})
 	service.RegisterSystemTaskHandler(midjourneyPollHandler{})
 	service.RegisterSystemTaskHandler(asyncTaskPollHandler{})

@@ -84,6 +84,8 @@ channel.notify_enabled_subject: "Channel \"{{.Name}}\" (#{{.Id}}) has been enabl
 channel.notify_enabled_content: "Channel \"{{.Name}}\" (#{{.Id}}) has been enabled"
 channel.test_completed_subject: "Channel test completed"
 channel.test_completed_content: "All channel tests have completed"
+mcp.report_title: "Operations report for {{.Date}} (UTC+8)"
+mcp.report_content: "New users {{.New}}, distinct consuming users {{.Active}}, consumption logs {{.Requests}}, error logs {{.Errors}}. Current channels: {{.Enabled}} enabled, {{.Auto}} automatically disabled, {{.Manual}} manually disabled."
 channel.response_time_exceeded: "response time {{.Seconds}}s exceeds the threshold of {{.Threshold}}s"
 channel.upstream_update_notify_subject: "Upstream model check notice"
 channel.upstream_update_summary: "Upstream model check summary: {{.Checked}} channels checked, {{.Changed}} changed, {{.Added}} models added, {{.Removed}} models removed, {{.AutoAdded}} added automatically, {{.Failed}} failed."

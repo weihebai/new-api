@@ -1,11 +1,13 @@
 package model
 
 import (
+	"context"
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -743,6 +745,61 @@ func hasEnabledMultiKey(keys []string, statusList map[int]int) bool {
 	return false
 }
 
+// ApplyChannelProbe discards stale probes. The network request runs before
+// this transaction so a manual disable never waits for the upstream to respond.
+func ApplyChannelProbe(ctx context.Context, tested *Channel, status int, reason string, latencyMS int64) (bool, error) {
+	if tested.ChannelInfo.IsMultiKey || tested.Status == common.ChannelStatusManuallyDisabled ||
+		(tested.Status != status && !tested.GetAutoBan()) ||
+		(status != common.ChannelStatusEnabled && status != common.ChannelStatusAutoDisabled) {
+		return false, nil
+	}
+	changed := false
+	defer func() {
+		if changed {
+			InitChannelCache()
+		}
+	}()
+	lock := GetChannelPollingLock(tested.Id)
+	lock.Lock()
+	defer lock.Unlock()
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var current Channel
+		if err := lockForUpdate(tx).First(&current, tested.Id).Error; err != nil {
+			return err
+		}
+		// Traffic and balance refreshes do not invalidate the tested configuration.
+		current.UsedQuota, current.Balance, current.BalanceUpdatedTime = tested.UsedQuota, tested.Balance, tested.BalanceUpdatedTime
+		if !reflect.DeepEqual(&current, tested) {
+			return nil
+		}
+		updates := map[string]any{"test_time": common.GetTimestamp(), "response_time": latencyMS}
+		if tested.Status != status {
+			current.setStatus(status, reason)
+			updates["status"], updates["other_info"] = status, current.OtherInfo
+		}
+		update := tx.Model(&Channel{}).Where("id = ? AND status = ?", tested.Id, tested.Status).
+			Updates(updates)
+		if update.Error != nil || update.RowsAffected == 0 || tested.Status == status {
+			return update.Error
+		}
+		changed = true
+		return tx.Model(&Ability{}).Where("channel_id = ?", tested.Id).Update("enabled", status == common.ChannelStatusEnabled).Error
+	})
+	if err != nil {
+		changed = false
+		return false, err
+	}
+	return changed, nil
+}
+
+func (channel *Channel) setStatus(status int, reason string) {
+	info := channel.GetOtherInfo()
+	info["status_reason"] = reason
+	info["status_time"] = common.GetTimestamp()
+	channel.SetOtherInfo(info)
+	channel.Status = status
+}
+
 func UpdateChannelStatus(channelId int, usingKey string, status int, reason string) bool {
 	if common.MemoryCacheEnabled {
 		channelStatusLock.Lock()
@@ -817,11 +874,7 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 				shouldUpdateAbilities = true
 			}
 		} else {
-			info := channel.GetOtherInfo()
-			info["status_reason"] = reason
-			info["status_time"] = common.GetTimestamp()
-			channel.SetOtherInfo(info)
-			channel.Status = status
+			channel.setStatus(status, reason)
 			shouldUpdateAbilities = true
 		}
 		err = channel.saveStatusState()

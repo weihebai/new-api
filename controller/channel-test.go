@@ -71,6 +71,10 @@ func resolveChannelTestUserID(c *gin.Context) (int, error) {
 }
 
 func testChannel(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool) testResult {
+	return runChannelProbe(ctx, channel, testUserID, testModel, endpointType, isStream, true)
+}
+
+func runChannelProbe(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream, logDetails bool) testResult {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -293,7 +297,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	//// 创建一个用于日志的 info 副本，移除 ApiKey
 	//logInfo := info
 	//logInfo.ApiKey = ""
-	common.SysLog(common.LogText("testing channel %d with model %s , info %+v ", channel.Id, testModel, info.ToString()))
+	if logDetails {
+		common.SysLog(common.LogText("testing channel %d with model %s , info %+v ", channel.Id, testModel, info.ToString()))
+	}
 
 	priceData, err := helper.ModelPriceHelper(c, info, 0, request.GetTokenCountMeta())
 	if err != nil {
@@ -446,6 +452,14 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	if resp != nil {
 		httpResp = resp.(*http.Response)
 		if httpResp.StatusCode != http.StatusOK {
+			if !logDetails {
+				// The general error handler logs unrecognized bodies. Private probes
+				// only need a bounded message in memory for the site's keyword rules.
+				body, _ := io.ReadAll(io.LimitReader(httpResp.Body, 64<<10))
+				service.CloseResponseBodyGracefully(httpResp)
+				probeErr := types.NewOpenAIError(errors.New(string(body)), types.ErrorCodeBadResponseStatusCode, httpResp.StatusCode)
+				return testResult{context: c, localErr: probeErr, newAPIError: probeErr}
+			}
 			err := service.RelayErrorHandler(c.Request.Context(), httpResp, true)
 			common.SysError(common.LogText(
 				"channel test bad response: channel_id=%d name=%s type=%d model=%s endpoint_type=%s status=%d err=%v",
@@ -516,7 +530,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 		Group:            info.UsingGroup,
 		Other:            other,
 	})
-	common.SysLog(common.LogText("testing channel #%d, response: \n%s", channel.Id, string(respBody)))
+	if logDetails {
+		common.SysLog(common.LogText("testing channel #%d, response: \n%s", channel.Id, string(respBody)))
+	}
 	return testResult{
 		context:     c,
 		localErr:    nil,

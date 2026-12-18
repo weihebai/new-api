@@ -106,6 +106,8 @@ const (
 	MsgChannelNotifyEnabledContent  = "channel.notify_enabled_content"
 	MsgChannelTestCompletedSubject  = "channel.test_completed_subject"
 	MsgChannelTestCompletedContent  = "channel.test_completed_content"
+	MsgMCPReportTitle               = "mcp.report_title"
+	MsgMCPReportContent             = "mcp.report_content"
 	MsgChannelResponseTimeExceeded  = "channel.response_time_exceeded"
 
 	MsgChannelUpstreamUpdateNotifySubject   = "channel.upstream_update_notify_subject"
